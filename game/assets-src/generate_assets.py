@@ -38,6 +38,7 @@ DECO_CEILING_BASE, DECO_CEILING_COUNT = 32, 4
 DECO_WALL_BASE, DECO_WALL_COUNT = 36, 4
 DOOR_CLOSED, DOOR_OPEN = 40, 41
 EXTRA_BASE = 56
+SPIKES_UP, SPIKES_DOWN = 58, 59
 COIN_FRAMES = [0, 1, 2, 3, 4, 5]
 SPARKLE_FRAMES = [8, 9, 10, 11]
 N, E, S, W = 1, 2, 4, 8
@@ -292,6 +293,36 @@ class Theme:
     def background(self):
         raise NotImplementedError
 
+    # -- hazards: 58 spikes up (stand on the floor), 59 spikes down (hang from the ceiling) --
+    SPIKE = ('stone', 'stone')  # (spike material, base-strip material); tips use pal['tip']
+
+    def spikes(self, up=True):
+        body, base = self.SPIKE
+        s = Sprite()
+        s.rect(0, 17, 19, 18, base)
+        for c in (4.5, 14.5):
+            # two triangular spikes per tile (2px point -> 9px foot), lit left half, shaded right half
+            for y in range(4, 17):
+                hw = 1 + (y - 4) * 3.5 / 12
+                for x in range(T):
+                    dx = x + 0.5 - (c + 0.5)
+                    if abs(dx) > hw:
+                        continue
+                    if y < 7:
+                        m = 'tip.2' if dx < 0 else 'tip.1'
+                    elif y < 9:
+                        m = 'tip.1' if dx < 0 else body + '.1'
+                    elif dx < -hw + 1.2:
+                        m = body + '.2'
+                    elif dx < 0:
+                        m = body + '.1'
+                    else:
+                        m = body + '.0'
+                    s.px(x, y, m)
+        if not up:
+            s.m = s.m[::-1]
+        return s.render(self.pal)
+
     # -- shared building blocks --
     def plank_platform(self, kind, mat='wood', snow=False, moss=False):
         s = Sprite()
@@ -419,8 +450,10 @@ class Meadow(Theme):
         'stone': ['#5c5a66', '#86848f', '#b0aeb8'],
         'metal': ['#3a3a44', '#5c5a66', '#86848f'],
         'blue': ['#3a5ab0', '#5a8ae0', '#a0c8ff'],
+        'tip': ['#c4c0c8', '#e8dcc8', '#ffffff'],
     }
     CAP = [4, 4, 5, 5, 4, 3, 4, 5, 6, 5, 4, 4, 3, 4, 5, 5, 4, 4, 5, 4]
+    SPIKE = ('wood', 'wood')  # sharpened wooden stakes
 
     def make_texture(self):
         r = self.rng
@@ -618,8 +651,10 @@ class Cave(Theme):
         'metal': ['#2d2440', '#584c74', '#8a80a8'],
         'bone': ['#a8a090', '#d8d0c0', '#f4eee0'],
         'glow': ['#2f8a74', '#5cc89a', '#a8f0c8'],
+        'tip': ['#a54fd6', '#e6a8ff', '#ffffff'],
     }
     CAP = [2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 2, 2, 3, 3, 2, 2, 2, 3, 3, 2]
+    SPIKE = ('purple', 'stone')  # sharp crystals
 
     def make_texture(self):
         r = self.rng
@@ -829,8 +864,10 @@ class Snow(Theme):
         'stone': ['#45607e', '#5d7c9c', '#7f9ebc'],
         'metal': ['#30445e', '#45607e', '#7f9ebc'],
         'yellow': ['#c08a1c', '#f2c230', '#fff08a'],
+        'tip': ['#8cd0f0', '#e0f8ff', '#ffffff'],
     }
     CAP = [5, 5, 6, 6, 5, 4, 4, 5, 6, 7, 6, 5, 5, 4, 4, 5, 6, 6, 5, 5]
+    SPIKE = ('ice', 'stone')  # ice spikes
 
     def make_texture(self):
         r = self.rng
@@ -1026,8 +1063,10 @@ class Night(Theme):
         'red': ['#7a1a22', '#c0303a', '#ff6a6a'],
         'white': ['#a8a8c0', '#d8d8e8', '#ffffff'],
         'wood': ['#3a2a2a', '#5a4038', '#806050'],
+        'tip': ['#7a86a0', '#d8dce8', '#ffffff'],
     }
     CAP = [4] * 20
+    SPIKE = ('stone', 'metal')  # steel spikes (lighter grey so they read on the night sky)
 
     def make_texture(self):
         # bricks 10x5, every other row offset by 5 -> period 20x10, seamless
@@ -1241,7 +1280,7 @@ class Night(Theme):
 # shared drawing helpers
 # =============================================================================================
 def sign_extras(th, post, plate, snow=False):
-    """Row 7 extras: 56 = arrow sign right, 57 = arrow sign left. 58..63 left empty."""
+    """Row 7 extras: 56 = arrow sign right, 57 = arrow sign left (58/59 = spikes, 60..63 empty)."""
     res = []
     for direction in (1, -1):
         s = Sprite()
@@ -1388,6 +1427,8 @@ def build_atlas(th):
         place(idx + 8, d.crop((0, T, T, 2 * T)))
     for i, img in enumerate(th.extras()):
         place(EXTRA_BASE + i, img)
+    place(SPIKES_UP, th.spikes(True))
+    place(SPIKES_DOWN, th.spikes(False))
     return atlas
 
 
@@ -1561,7 +1602,7 @@ THEMES = [Meadow(), Cave(), Snow(), Night()]
 # =============================================================================================
 SCENE = [
     "########################",
-    "####......####.....#####",
+    "####..YY..####.YY..#####",
     "##...........#.......###",
     "#.....................##",
     "#..c.c.......==....c...#",
@@ -1570,7 +1611,7 @@ SCENE = [
     "#.........####.........#",
     "#D.K.K.K..####..K.K...O#",
     "########.#####..####.###",
-    "########.#####..####.###",
+    "########^#####^^####.###",
     "########################",
 ]
 
@@ -1635,6 +1676,8 @@ def render_scene(th, atlas, bg, items, cats, grid, seed='scene', with_cat=True):
             c = grid[y][x]
             if c == '#':
                 img.alpha_composite(tile_img(atlas, autotile(grid, x, y)), (x * T, y * T))
+            elif c in '^Y':
+                img.alpha_composite(tile_img(atlas, SPIKES_UP if c == '^' else SPIKES_DOWN), (x * T, y * T))
             elif c == '=':
                 l, r = plat(x - 1, y), plat(x + 1, y)
                 idx = PLATFORM_MID if (l and r) else PLATFORM_RIGHT if l else PLATFORM_LEFT if r else PLATFORM_SINGLE
@@ -1649,7 +1692,7 @@ def render_scene(th, atlas, bg, items, cats, grid, seed='scene', with_cat=True):
     # ground / ceiling decoration
     for y in range(h):
         for x in range(w):
-            if sol(x, y) or plat(x, y) or (x, y) in door_cells or grid[y][x] in 'cK':
+            if sol(x, y) or plat(x, y) or (x, y) in door_cells or grid[y][x] in 'cK^Y':
                 continue
             if sol(x, y + 1) and rng.random() < 0.45:
                 img.alpha_composite(tile_img(atlas, DECO_GROUND_BASE + rng.randrange(8)), (x * T, y * T))

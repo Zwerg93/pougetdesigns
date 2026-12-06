@@ -22,7 +22,7 @@ Benötigt: Python 3 + Pillow.
 | `manifest.json` | `GameManifest` |
 
 Themes: `meadow` (Wiese), `cave` (Kristallhöhle), `snow` (Schneegipfel), `night` (Nachtstadt).
-Row 7 des Atlas: 56 = Wegweiser →, 57 = Wegweiser ←, 58–63 leer.
+Row 7 des Atlas: 56 = Wegweiser →, 57 = Wegweiser ←, 58 = Stacheln oben (`SPIKES_UP`, unten bündig), 59 = Stacheln unten (`SPIKES_DOWN`, oben bündig), 60–63 leer.
 
 ## Katzen (gekauftes Pack – NICHT im Repo)
 
