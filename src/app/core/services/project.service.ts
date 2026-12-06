@@ -21,9 +21,33 @@ export class ProjectService {
       slug: 'askalaps-iot',
       title: 'Askalaps: Zeiterfassung und Projektsteuerung als Enterprise SaaS',
       category: 'IoT & Web-Applikation',
-      description: 'Entwicklung einer intelligenten Benutzeroberfläche zur Visualisierung und Steuerung von 5 E-Auto-Ladestationen (Wallboxen der Marke I-CHARGE CION) im firmeneigenen Netzwerk der Flexsolution GmbH. Das System ermöglicht die Echtzeit-Steuerung des Ladestroms in kW/h sowie die Priorisierung von Ladevorgängen.',
+      description: 'Zeiterfassung, Projektsteuerung und Abrechnung in einer Plattform: Zeiten werden direkt im Arbeitsfluss erfasst, im Web, in der App oder über IoT-Schnittstellen, und fließen in Echtzeit in Budget, Planung und Rechnung.',
       imageUrl: 'Askalaps/teaser.webp',
       technologies: ['Angular 21', 'Quarkus (Java)', 'WebSockets', 'Docker','LoRaWAN', 'ESP32 (C++)', 'MQTT / ALBP']
+    },
+    {
+      slug: 'askaclima',
+      title: 'AskaClima: Smarte Heizungs- und Raumklima-Steuerung',
+      category: 'IoT & Mobile App',
+      description: 'Eigenes Smart-Home-System für eine Altbauwohnung mit Holzofen: ESP32-Sensoren in jedem Raum, Heizung nach Wochenplan mit PV-Überschuss, Warnungen per selbst gehostetem Push und eine Flutter-App für Android und Web.',
+      imageUrl: 'askaclima/teaser.webp',
+      technologies: ['Flutter', 'Node.js / TypeScript', 'ESP32 / PlatformIO', 'MQTT', 'InfluxDB', 'Docker', 'ntfy']
+    },
+    {
+      slug: 'catcrime',
+      title: 'Catcrime: Ein Jump-and-Run mit unendlich vielen Welten',
+      category: 'Game Development',
+      description: 'Pixel-Plattformer mit seed-basierter Levelgenerierung (Wave Function Collapse), mehreren Stockwerken, Fallen und Gegnern sowie Echtzeit-Multiplayer über einen eigenen WebSocket-Server. Direkt auf dieser Website spielbar.',
+      imageUrl: 'catcrime/level-wiese.webp',
+      technologies: ['TypeScript', 'Canvas 2D', 'Angular 21', 'Node.js / WebSockets', 'Docker', 'GitHub Actions', 'Vitest']
+    },
+    {
+      slug: 'homelab-netzwerk',
+      title: 'Homelab: Meine eigene kleine Infrastruktur',
+      category: 'Networking & Self-Hosting',
+      description: 'Proxmox-Virtualisierung, getrennte Netzsegmente, Zugriff nur per VPN, eigenes GitLab mit CI/CD und selbst gehostete Dienste. Hier betreibe ich meine Projekte und teste neue Ansätze, bevor sie zu Kunden gehen.',
+      imageUrl: 'homelab/netzwerk.svg',
+      technologies: ['Proxmox VE', 'LXC', 'WireGuard', 'nginx', 'GitLab CI/CD', 'Docker Compose', 'LoRaWAN']
     },
     {
       slug: 'diplomarbeit-lademanager',

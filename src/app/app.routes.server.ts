@@ -8,6 +8,9 @@ export const serverRoutes: ServerRoute[] = [
     getPrerenderParams: async () => {
       return [
         { 'project-slug': 'askalaps-iot' },
+        { 'project-slug': 'askaclima' },
+        { 'project-slug': 'catcrime' },
+        { 'project-slug': 'homelab-netzwerk' },
         { 'project-slug': 'diplomarbeit-lademanager' },
         { 'project-slug': 'harfenbau-reschenhofer' },
         { 'project-slug': 'makani-bowls' }

@@ -389,6 +389,285 @@
           </article>
         }
 
+        <!-- CASE: ASKACLIMA -->
+        @case ('askaclima') {
+          <article class="space-y-12">
+            <div class="space-y-4">
+              <span class="inline-block px-3.5 py-1.5 rounded-full bg-brand-primary/10 text-brand-primary text-xs font-bold uppercase tracking-wider">
+                IoT / Mobile App / Smart Home
+              </span>
+              <h1 class="text-3xl md:text-5xl font-bold text-brand-primary dark:text-white leading-tight">
+                AskaClima: Smarte Heizungs- und Raumklima-Steuerung
+              </h1>
+              <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-brand-text-muted dark:text-brand-text-muted-dark font-medium">
+                <span><strong>Zeitraum:</strong> 2026 – heute</span>
+                <span><strong>Art:</strong> Eigenprojekt, im Alltag in Betrieb</span>
+              </div>
+            </div>
+
+            <div (click)="openLightbox('askaclima/teaser.webp')" class="relative w-full aspect-video md:aspect-auto md:h-[450px] bg-brand-primary rounded-lg overflow-hidden border border-brand-line dark:border-white/5 shadow-lg cursor-zoom-in hover:opacity-95 transition-opacity">
+              <img ngSrc="askaclima/teaser.webp" fill priority alt="Drei Screens der AskaClima-App: Heizplan, Übersicht und Temperaturverlauf" class="object-cover" sizes="(max-width: 1024px) 100vw, 80vw">
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-12">
+              <div class="lg:col-span-2 space-y-10 text-brand-text-body dark:text-brand-text-body-dark leading-relaxed">
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Die Ausgangslage: Holzofen trifft Elektroheizung</h3>
+                  <p>
+                    Eine Altbauwohnung mit Holzofen und elektrischer Zusatzheizung. Wann lohnt es sich, den Ofen einzuheizen? Läuft die Elektroheizung, obwohl gerade ein Fenster offen ist? Und kann sie den Solarstrom vom Dach nutzen, statt teuren Netzstrom zu ziehen?
+                  </p>
+                  <p>
+                    Fertige Smart-Home-Lösungen konnten das nicht so, wie ich es wollte. Also habe ich AskaClima gebaut: vom Sensor über das Backend bis zur App.
+                  </p>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Die Lösung: Messen, verstehen, steuern</h3>
+                  <ul class="list-disc pl-5 space-y-3">
+                    <li><strong>Sensorknoten in jedem Raum</strong>: ESP32-Mikrocontroller messen Temperatur, Luftfeuchte, Luftdruck und Luftgüte. Alle Knoten laufen mit derselben, selbst entwickelten Firmware, bekommen Updates over the air und sparen Strom, wo es geht.</li>
+                    <li><strong>Wochenplan statt Thermostat-Chaos</strong>: Die Heizung folgt einem Wochenplan, das Thermostat ist nur ein kurzer Override. Abwesenheit und Absenkung sind eingeplant, PV-Überschuss wird genutzt.</li>
+                    <li><strong>Warnungen, die helfen</strong>: Fenster offen, Sensor ausgefallen, Zeit zum Lüften oder zum Einheizen. Die Push-Nachrichten kommen von einem selbst gehosteten Dienst, ganz ohne Google oder Firebase.</li>
+                    <li><strong>App für Android und Web</strong>: In Flutter entwickelt, mit eigenem Designsystem, Hell- und Dunkelmodus, WCAG-AA-Kontrasten und getestet bis 200&nbsp;% Schriftgröße.</li>
+                  </ul>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Technische Highlights</h3>
+                  <ul class="list-disc pl-5 space-y-3">
+                    <li><strong>Sicherheit in der Hardware</strong>: Das Heizrelais schaltet über einen Countdown direkt im Stecker selbst ab. Der Server setzt ihn regelmäßig neu. Fällt Server oder Netz aus, geht die Heizung trotzdem aus.</li>
+                    <li><strong>Robuste Sensoren</strong>: Median- und Ausreißerfilter, Neuinitialisierung des Sensors, Watchdog-Neustart und Diagnose-Telemetrie per MQTT. Fällt ein Sensor aus, regelt das System übergangsweise nach einem anderen Raum.</li>
+                    <li><strong>Lernende Luftgüte</strong>: Statt fester Grenzwerte lernt jeder Sensor seine eigene Baseline über 24 Stunden.</li>
+                    <li><strong>Ofen-Erkennung</strong>: Ob der Holzofen brennt, erkennt das System automatisch am Temperaturverlauf.</li>
+                    <li><strong>Umzug ohne Ausfall</strong>: Das Backend ist vom Raspberry Pi auf einen Proxmox-Container übersiedelt, erst im Schattenbetrieb, dann mit Rückfallplan umgeschaltet.</li>
+                  </ul>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-xl font-bold text-brand-primary dark:text-white">Einblicke in die App (Klicken für Vollbild)</h3>
+                  <div class="grid grid-cols-3 gap-3 sm:gap-4">
+                    @for (shot of [['askaclima/uebersicht.webp', 'Übersicht mit Raumstatus und Hinweisen'], ['askaclima/heizplan.webp', 'Wochenplan der Heizung'], ['askaclima/verlauf.webp', 'Temperaturverlauf und Heizenergie im Dunkelmodus']]; track shot[0]) {
+                      <button type="button" (click)="openLightbox(shot[0])" class="relative aspect-[412/920] w-full rounded-lg overflow-hidden border border-brand-line dark:border-white/5 cursor-zoom-in hover:opacity-95 transition-opacity">
+                        <img [ngSrc]="shot[0]" fill [alt]="shot[1]" class="object-cover object-top" sizes="(max-width: 768px) 33vw, 20vw">
+                      </button>
+                    }
+                  </div>
+                  <p class="text-xs text-brand-text-muted dark:text-brand-text-muted-dark">Die Screens zeigen Testdaten aus den automatisierten UI-Tests, keine echten Messwerte.</p>
+                </section>
+              </div>
+
+              <div class="space-y-8 bg-white dark:bg-white/5 p-6 sm:p-8 rounded-lg border border-brand-line dark:border-white/5 h-fit shadow-md">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Rolle & Verantwortung</h3>
+                  <ul class="space-y-2 text-sm text-brand-text-body dark:text-brand-text-muted-dark">
+                    <li>✓ <strong>Hardware & Firmware</strong>: Sensorknoten und PlatformIO-Firmware mit OTA-Updates</li>
+                    <li>✓ <strong>Backend</strong>: Node.js/TypeScript mit REST, WebSocket und Regelungslogik</li>
+                    <li>✓ <strong>App & Design</strong>: Flutter-App mit eigenem Designsystem</li>
+                    <li>✓ <strong>Betrieb</strong>: Docker, Reverse Proxy, Push und Alarme im eigenen Homelab</li>
+                  </ul>
+                </div>
+                <hr class="border-brand-line dark:border-white/5">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-2">Technologien & Tools</h3>
+                  <div class="flex flex-wrap gap-2">
+                    @for (tech of p.technologies; track tech) {
+                      <span class="px-3 py-1.5 bg-brand-surface-alt dark:bg-white/5 text-brand-text-body dark:text-brand-text-body-dark text-xs font-bold rounded-lg border border-brand-line dark:border-white/5">{{ tech }}</span>
+                    }
+                  </div>
+                </div>
+                <hr class="border-brand-line dark:border-white/5">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Mehr dazu</h3>
+                  <a routerLink="/portfolio/homelab-netzwerk" class="btn-secondary w-full">Wie das Homelab dahinter aussieht</a>
+                </div>
+              </div>
+            </div>
+          </article>
+        }
+
+        <!-- CASE: CATCRIME -->
+        @case ('catcrime') {
+          <article class="space-y-12">
+            <div class="space-y-4">
+              <span class="inline-block px-3.5 py-1.5 rounded-full bg-brand-primary/10 text-brand-primary text-xs font-bold uppercase tracking-wider">
+                Game Development / Echtzeit-Multiplayer / Prozedurale Generierung
+              </span>
+              <h1 class="text-3xl md:text-5xl font-bold text-brand-primary dark:text-white leading-tight">
+                Catcrime: Ein Jump-and-Run mit unendlich vielen Welten
+              </h1>
+              <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-brand-text-muted dark:text-brand-text-muted-dark font-medium">
+                <span><strong>Zeitraum:</strong> 2026</span>
+                <span><strong>Art:</strong> Eigenprojekt, live auf dieser Website</span>
+              </div>
+            </div>
+
+            <div (click)="openLightbox('catcrime/level-wiese.webp')" class="relative w-full aspect-[2/1] bg-brand-surface-alt dark:bg-brand-surface-dark-alt rounded-lg overflow-hidden border border-brand-line dark:border-white/5 shadow-lg cursor-zoom-in hover:opacity-95 transition-opacity">
+              <img ngSrc="catcrime/level-wiese.webp" fill priority alt="Spielszene aus Catcrime: eine Katze auf einer Wiese mit Münzen, Plattformen und Hügeln" class="object-cover [image-rendering:pixelated]" sizes="(max-width: 1024px) 100vw, 80vw">
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-12">
+              <div class="lg:col-span-2 space-y-10 text-brand-text-body dark:text-brand-text-body-dark leading-relaxed">
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Die Idee: Ein Spiel, das nie gleich ist</h3>
+                  <p>
+                    Catcrime ist mein kleines Spielprojekt: Eine diebische Katze klaut sich durch Wiesen, Höhlen, Nachtlandschaften und Schnee. Statt Level per Hand zu bauen, erzeugt das Spiel jede Welt aus einem Seed. Gleicher Seed, gleiche Welt. Neuer Seed, neues Abenteuer.
+                  </p>
+                  <p>
+                    Mir ging es dabei nicht nur ums Spielen, sondern um die Technik dahinter: prozedurale Generierung, eine eigene Physik-Engine im Browser und Echtzeit-Multiplayer auf einem sehr kleinen Server.
+                  </p>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Levelgenerierung</h3>
+                  <ul class="list-disc pl-5 space-y-3">
+                    <li><strong>Wave Function Collapse auf Chunk-Ebene</strong>: Handgebaute Bausteine werden nach Regeln zusammengesetzt, damit jede Welt abwechslungsreich ist und trotzdem gut spielbar bleibt.</li>
+                    <li><strong>Mehrere Stockwerke</strong>: Level haben bis zu drei Ebenen mit Raumraster, Leitern und Fallschächten, ähnlich wie man es aus klassischen Höhlen-Plattformern kennt.</li>
+                    <li><strong>Fallen und Gegner</strong>: Sprungfedern, bröckelnde Plattformen, fallende Blumentöpfe und Mausefallen. Dazu Hunde, Roboter, Mäuse und Krähen, die man per Sprung ausschaltet.</li>
+                    <li><strong>Deterministisch</strong>: Alles, vom Gelände bis zur Gegnerposition, folgt aus dem Seed. Darum können Freunde dieselbe Welt teilen.</li>
+                  </ul>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-xl font-bold text-brand-primary dark:text-white">Debug-Ansicht (Klicken für Vollbild)</h3>
+                  <div (click)="openLightbox('catcrime/debug-ansicht.webp')" class="relative aspect-[2/1] w-full rounded-lg overflow-hidden border border-brand-line dark:border-white/5 cursor-zoom-in hover:opacity-95 transition-opacity">
+                    <img ngSrc="catcrime/debug-ansicht.webp" fill alt="Debug-Ansicht mit eingeblendetem Kollisionsraster und berechnetem Laufweg" class="object-cover [image-rendering:pixelated]" sizes="(max-width: 1024px) 100vw, 60vw">
+                  </div>
+                  <p class="text-sm">Mit <kbd class="px-1.5 py-0.5 rounded border border-brand-line dark:border-white/10 text-xs font-mono">F3</kbd> zeigt das Spiel Kollisionsflächen und den berechneten Weg durchs Level. Damit prüfe ich, ob jede generierte Welt lösbar ist.</p>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Multiplayer und Betrieb</h3>
+                  <ul class="list-disc pl-5 space-y-3">
+                    <li><strong>Räume per Code</strong>: Ein eigener Node.js-Server synchronisiert die Spieler über WebSockets. Raum erstellen, Code teilen, gemeinsam spielen.</li>
+                    <li><strong>Klein, aber stabil</strong>: Der Spielserver läuft als Docker-Container mit rund 16&nbsp;MB Arbeitsspeicher auf demselben kleinen Server wie diese Website.</li>
+                    <li><strong>CI/CD</strong>: Jeder Push auf den Hauptzweig wird automatisch getestet, gebaut und ausgerollt. Über 100 automatisierte Tests sichern Physik, Generierung und Server ab.</li>
+                    <li><strong>Für alle Geräte</strong>: Steuerung per Tastatur, Gamepad oder Touch.</li>
+                  </ul>
+                </section>
+              </div>
+
+              <div class="space-y-8 bg-white dark:bg-white/5 p-6 sm:p-8 rounded-lg border border-brand-line dark:border-white/5 h-fit shadow-md">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Rolle & Verantwortung</h3>
+                  <ul class="space-y-2 text-sm text-brand-text-body dark:text-brand-text-muted-dark">
+                    <li>✓ <strong>Game Design</strong>: Mechaniken, Fallen, Gegner und Schwierigkeitsstufen</li>
+                    <li>✓ <strong>Engine</strong>: Canvas-Rendering, Physik und Kollision in TypeScript</li>
+                    <li>✓ <strong>Weltgenerierung</strong>: Seed-basierte Levelgenerierung mit WFC</li>
+                    <li>✓ <strong>Server & DevOps</strong>: WebSocket-Server, Docker, nginx und GitHub Actions</li>
+                  </ul>
+                </div>
+                <hr class="border-brand-line dark:border-white/5">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-2">Technologien & Tools</h3>
+                  <div class="flex flex-wrap gap-2">
+                    @for (tech of p.technologies; track tech) {
+                      <span class="px-3 py-1.5 bg-brand-surface-alt dark:bg-white/5 text-brand-text-body dark:text-brand-text-body-dark text-xs font-bold rounded-lg border border-brand-line dark:border-white/5">{{ tech }}</span>
+                    }
+                  </div>
+                </div>
+                <hr class="border-brand-line dark:border-white/5">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Selbst ausprobieren</h3>
+                  <a routerLink="/spiel" class="btn-primary w-full">Catcrime spielen</a>
+                </div>
+              </div>
+            </div>
+          </article>
+        }
+
+        <!-- CASE: HOMELAB / NETWORKING -->
+        @case ('homelab-netzwerk') {
+          <article class="space-y-12">
+            <div class="space-y-4">
+              <span class="inline-block px-3.5 py-1.5 rounded-full bg-brand-primary/10 text-brand-primary text-xs font-bold uppercase tracking-wider">
+                Networking / Self-Hosting / DevOps
+              </span>
+              <h1 class="text-3xl md:text-5xl font-bold text-brand-primary dark:text-white leading-tight">
+                Homelab: Meine eigene kleine Infrastruktur
+              </h1>
+              <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-brand-text-muted dark:text-brand-text-muted-dark font-medium">
+                <span><strong>Zeitraum:</strong> laufend</span>
+                <span><strong>Art:</strong> Eigenprojekt</span>
+              </div>
+            </div>
+
+            <figure class="space-y-3">
+              <div class="overflow-x-auto rounded-lg border border-brand-line dark:border-white/5 shadow-lg bg-[#0E0B1A]">
+                <div (click)="openLightbox('homelab/netzwerk.svg')" class="relative min-w-[720px] md:min-w-0 w-full aspect-[5/3] cursor-zoom-in hover:opacity-95 transition-opacity">
+                  <img ngSrc="homelab/netzwerk.svg" fill priority alt="Abstraktes Netzwerkdiagramm: Router mit Firewall, ein Servernetz mit Proxmox und Diensten, ein getrenntes IoT-Netz und ein Edge-Gerät" class="object-contain">
+                </div>
+              </div>
+              <figcaption class="text-xs text-brand-text-muted dark:text-brand-text-muted-dark">Bewusst abstrakt: keine Adressen, keine Hostnamen. <span class="md:hidden">Seitlich wischen, um alles zu sehen.</span><span class="hidden md:inline">Klicken zum Vergrößern.</span></figcaption>
+            </figure>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-12">
+              <div class="lg:col-span-2 space-y-10 text-brand-text-body dark:text-brand-text-body-dark leading-relaxed">
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Warum ein Homelab?</h3>
+                  <p>
+                    Vieles, was ich für Kunden baue, muss am Ende auch irgendwo laufen: sicher, wartbar und ohne dass jemand nachts aufstehen muss. Mein Homelab ist der Ort, an dem ich das im Kleinen selbst betreibe. Hier laufen meine eigenen Projekte wie AskaClima, und hier probiere ich neue Ansätze aus, bevor sie in ein Kundenprojekt kommen.
+                  </p>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Der Aufbau</h3>
+                  <ul class="list-disc pl-5 space-y-3">
+                    <li><strong>Virtualisierung mit Proxmox</strong>: Jeder Dienst bekommt seinen eigenen, schlanken LXC-Container. So bleibt alles getrennt, und ein Dienst lässt sich einzeln sichern, verschieben oder neu aufsetzen.</li>
+                    <li><strong>Eigenes GitLab mit CI/CD</strong>: Code, Pipelines und ein separater Runner, der nur startet, wenn er gebraucht wird.</li>
+                    <li><strong>App-Stacks mit Docker Compose</strong>: API, Web-App, MQTT-Broker und Push-Dienst laufen als Stack mit Healthchecks und Restart-Policies.</li>
+                    <li><strong>Edge-Geräte</strong>: Ein Raspberry Pi dient als LoRaWAN-Gateway für Funk-Sensoren, die ESP32-Sensorknoten sprechen MQTT mit Authentifizierung.</li>
+                  </ul>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Sicherheit und Netzwerk</h3>
+                  <ul class="list-disc pl-5 space-y-3">
+                    <li><strong>Getrennte Netzsegmente</strong>: Server und Infrastruktur liegen in einem eigenen Netz, IoT-Geräte und Clients in einem anderen. Verbindungen zwischen den Netzen sind nur gezielt freigegeben.</li>
+                    <li><strong>Zugriff von außen nur per VPN</strong>: Fernzugriff läuft ausschließlich über WireGuard. App und Push-Dienst brauchen keine offenen Ports.</li>
+                    <li><strong>Reverse Proxy</strong>: nginx steht vor allen Web-Diensten und bündelt TLS und Routing an einer Stelle.</li>
+                    <li><strong>Eigene Push-Benachrichtigungen</strong>: Statt Google- oder Apple-Diensten nutze ich einen selbst gehosteten Push-Server. Die Daten bleiben im Haus.</li>
+                  </ul>
+                </section>
+
+                <section class="space-y-4">
+                  <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Betrieb im Alltag</h3>
+                  <p>
+                    Health-Endpunkte und Push-Alarme melden sich, wenn ein Sensor offline geht oder ein Gerät nicht antwortet. Größere Umzüge plane ich mit Schattenbetrieb und Rückfallplan, so ist zum Beispiel das AskaClima-Backend ohne Ausfall vom Raspberry Pi in einen Proxmox-Container gewandert. Als Nächstes stehen automatische nächtliche Backups aller Container auf dem Plan.
+                  </p>
+                </section>
+              </div>
+
+              <div class="space-y-8 bg-white dark:bg-white/5 p-6 sm:p-8 rounded-lg border border-brand-line dark:border-white/5 h-fit shadow-md">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Was ich daraus mitnehme</h3>
+                  <ul class="space-y-2 text-sm text-brand-text-body dark:text-brand-text-muted-dark">
+                    <li>✓ <strong>Netzwerk</strong>: Segmentierung, Firewall-Regeln und VPN in der Praxis</li>
+                    <li>✓ <strong>Self-Hosting</strong>: Dienste sicher betreiben, ohne sie offen ins Internet zu stellen</li>
+                    <li>✓ <strong>DevOps</strong>: CI/CD, Container und reproduzierbare Deployments</li>
+                    <li>✓ <strong>IoT</strong>: Geräte, Funk und Messdaten zuverlässig ins System bringen</li>
+                  </ul>
+                </div>
+                <hr class="border-brand-line dark:border-white/5">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-2">Technologien & Tools</h3>
+                  <div class="flex flex-wrap gap-2">
+                    @for (tech of p.technologies; track tech) {
+                      <span class="px-3 py-1.5 bg-brand-surface-alt dark:bg-white/5 text-brand-text-body dark:text-brand-text-body-dark text-xs font-bold rounded-lg border border-brand-line dark:border-white/5">{{ tech }}</span>
+                    }
+                  </div>
+                </div>
+                <hr class="border-brand-line dark:border-white/5">
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Läuft darauf</h3>
+                  <a routerLink="/portfolio/askaclima" class="btn-secondary w-full">Projekt AskaClima ansehen</a>
+                </div>
+              </div>
+            </div>
+          </article>
+        }
+
         <!-- CASE 4: MAKANI BOWLS -->
         @case ('makani-bowls') {
           <article class="space-y-12">

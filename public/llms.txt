@@ -12,6 +12,9 @@ Marcel Pouget is a software engineer based in Austria who also runs the advertis
 
 ## Case Studies
 - [Askalaps IoT](https://pougetdesigns.com/portfolio/askalaps-iot)
+- [AskaClima Smart Home](https://pougetdesigns.com/portfolio/askaclima)
+- [Catcrime Spiel](https://pougetdesigns.com/portfolio/catcrime)
+- [Homelab & Networking](https://pougetdesigns.com/portfolio/homelab-netzwerk)
 - [Smart EV-Charging System](https://pougetdesigns.com/portfolio/diplomarbeit-lademanager)
 - [Harfenbau Reschenhofer](https://pougetdesigns.com/portfolio/harfenbau-reschenhofer)
 - [Makani Bowls](https://pougetdesigns.com/portfolio/makani-bowls)
