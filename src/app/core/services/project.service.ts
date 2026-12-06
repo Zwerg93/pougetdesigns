@@ -19,13 +19,11 @@ export class ProjectService {
   private projectsList = signal<Project[]>([
     {
       slug: 'askalaps-iot',
-      title: 'Askalaps: IoT-Hardware trifft auf Enterprise SaaS',
+      title: 'Askalaps: Zeiterfassung und Projektsteuerung als Enterprise SaaS',
       category: 'IoT & Web-Applikation',
       description: 'Entwicklung einer intelligenten Benutzeroberfläche zur Visualisierung und Steuerung von 5 E-Auto-Ladestationen (Wallboxen der Marke I-CHARGE CION) im firmeneigenen Netzwerk der Flexsolution GmbH. Das System ermöglicht die Echtzeit-Steuerung des Ladestroms in kW/h sowie die Priorisierung von Ladevorgängen.',
       imageUrl: 'Askalaps/teaser.webp',
-      technologies: ['Angular 21', 'Quarkus (Java)', 'WebSockets', 'Docker','LoRaWAN', 'ESP32 (C++)', 'MQTT / ALBP'],
-      pdfUrl: 'Projektberichte/Askalaps Projektbericht.pdf',
-      pdfLabel: 'Projektbericht'
+      technologies: ['Angular 21', 'Quarkus (Java)', 'WebSockets', 'Docker','LoRaWAN', 'ESP32 (C++)', 'MQTT / ALBP']
     },
     {
       slug: 'diplomarbeit-lademanager',
