@@ -32,7 +32,7 @@ export function levelSeed(worldSeed: string, index: number): number;
 // level/generate.ts
 export function levelColumns(index: number): number;          // wächst mit dem Level, z. B. 32..64
 export function themeForLevel(index: number, themeIds: readonly string[]): string;
-export function generateLevel(worldSeed: string, index: number, themeIds: readonly string[]): LevelData;
+export function generateLevel(worldSeed: string, index: number, themeIds: readonly string[], difficulty?: Difficulty /* Default 'normal' */): LevelData;
 
 // physics.ts
 export function createPlayer(spawn: Point /* Tile-Koordinaten */): PlayerState;
@@ -41,6 +41,7 @@ export function animationFor(player: PlayerState): AnimationName;
 export function coinCenter(coin: CoinSpawn): Point;           // in px
 export function canCollect(player: PlayerState | Point, coin: CoinSpawn): boolean; // Punkt = Hitbox oben links in px
 export function touchingDoor(player: PlayerState, level: LevelData): DoorSpawn | null;
+export function touchingHazard(player: PlayerState, level: LevelData): boolean; // Stacheln berührt → Client setzt Spieler auf den Spawn, über den er das Level betreten hat
 ```
 
 Garantien von `generateLevel`:
@@ -65,3 +66,15 @@ Garantien von `generateLevel`:
 - Nachrichten siehe `protocol.ts`. Der Server erzeugt Level mit demselben Core, um Münz-Positionen
   zu prüfen (`canCollect` mit der zuletzt gemeldeten Position, etwas Toleranz für Latenz).
 - Einzelspieler funktioniert ohne Server: der Client erzeugt Level lokal aus dem Seed.
+
+## Schwierigkeitsgrad
+
+`Difficulty` = `'easy' | 'normal' | 'hard'` (UI: Leicht / Normal / Schwer). Teil der Welt-Identität:
+Seed + Schwierigkeit bestimmen die Level. Im Multiplayer legt der Raum-Ersteller ihn fest (`hello.difficulty`),
+alle bekommen ihn in `welcome.difficulty`.
+
+- Leicht: kurze Level, viel flacher Boden, kleine Lücken, keine Stacheln.
+- Normal: wie bisher (Schwierigkeit steigt mit dem Level-Index).
+- Schwer: längere Level, mehr Gruben/Stufen/Plattform-Passagen, präzisere Sprünge,
+  Münzen auch an riskanten Stellen, Stacheln (`Collision.Hazard`, Tiles `SPIKES_UP`/`SPIKES_DOWN`).
+  Die Erreichbarkeits-Prüfung behandelt Stacheln als tödlich: der garantierte Weg berührt nie Stacheln.

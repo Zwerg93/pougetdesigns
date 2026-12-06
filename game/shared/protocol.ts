@@ -2,7 +2,7 @@
 // Transport: JSON text frames on wss://<host>/game-ws (nginx proxies to 127.0.0.1:8090).
 // All messages carry a "t" (type) discriminator.
 
-import type { AnimationName } from './types';
+import type { AnimationName, Difficulty } from './types';
 
 export const PROTOCOL_VERSION = 1;
 export const MAX_NAME_LENGTH = 16;
@@ -27,7 +27,8 @@ export interface NetPlayer {
 // ---- client -> server -------------------------------------------------------
 
 /** First message after connecting. room omitted = create a new room (with seed, or a random one). */
-export interface HelloMsg { t: 'hello'; v: number; name: string; character: string; room?: string; seed?: string }
+/** difficulty is only used when creating a room (default 'normal'); joiners get the room's difficulty in 'welcome'. */
+export interface HelloMsg { t: 'hello'; v: number; name: string; character: string; room?: string; seed?: string; difficulty?: Difficulty }
 export interface StateMsg { t: 'state'; level: number; x: number; y: number; facing: 'left' | 'right'; anim: AnimationName }
 export interface CollectMsg { t: 'collect'; level: number; coinId: string }
 export interface PingMsg { t: 'ping'; ts: number }
@@ -41,6 +42,7 @@ export interface WelcomeMsg {
   you: string; // own player id
   room: string; // room code to share with friends
   seed: string; // world seed of the room
+  difficulty: Difficulty; // world difficulty of the room
   players: NetPlayer[];
   /** Coins already collected in this room, per level index. */
   collected: Record<number, string[]>;

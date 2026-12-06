@@ -23,7 +23,14 @@ export const enum Collision {
   Solid = 1,
   /** One-way platform: solid only when landing on it from above. */
   Platform = 2,
+  /** Spikes: not solid, touching them sends the player back to the level spawn. Only on difficulty 'hard'. */
+  Hazard = 3,
 }
+
+/** Difficulty setting of a world. Part of the world identity: same seed + different difficulty = different levels. */
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
 
 /**
  * Tile atlas layout, identical for every theme (public/game/themes/<id>.png, 8 columns x 8 rows of 20px).
@@ -54,7 +61,11 @@ export const Tile = {
   /** 40: door closed, 41: door open. Doors are 1 tile wide and 2 tiles high: top half = index, bottom half = index + 8. */
   DOOR_CLOSED: 40,
   DOOR_OPEN: 41,
-  /** 56..63 (row 7) is free for theme-specific extras. */
+  /** 56: sign arrow right, 57: sign arrow left (decoration). */
+  /** 58: spikes pointing up (stand on the floor), 59: spikes pointing down (hang from a ceiling). Drawn in the tiles layer. */
+  SPIKES_UP: 58,
+  SPIKES_DOWN: 59,
+  /** 60..63 are free for theme-specific extras. */
 } as const;
 
 /** Item atlas public/game/items.png: 8 columns of 20px. Row 0: coin spin animation, frames 0..5. Row 1: sparkle frames 8..11. */
@@ -128,6 +139,7 @@ export interface LevelData {
   seed: string;
   /** 0-based level index inside the world. */
   index: number;
+  difficulty: Difficulty;
   themeId: ThemeId;
   columns: number;
   rows: number; // always LEVEL_ROWS
