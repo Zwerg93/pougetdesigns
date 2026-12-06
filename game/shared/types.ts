@@ -155,6 +155,8 @@ export interface CharacterManifest {
 export interface GameManifest {
   version: number;
   items: string; // "/game/items.png"
+  /** Enemy sheet, layout ENEMY_SHEET in enemies.ts (e.g. "/game/enemies.png"). Optional: missing = fallback boxes. */
+  enemies?: string;
   themes: ThemeManifest[];
   characters: CharacterManifest[];
 }

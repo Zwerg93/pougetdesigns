@@ -9,7 +9,11 @@ import {
   VIEW_HEIGHT,
   VIEW_WIDTH,
   coinCenter,
+  ENEMY_KINDS,
+  ENEMY_SHEET,
   type DoorSpawn,
+  type EnemyKind,
+  type EnemyPose,
   type LevelData,
   type TrapSpriteDraw,
 } from '@game/shared';
@@ -28,6 +32,12 @@ export interface RenderPlayer {
   name?: string;
 }
 
+export interface RenderEnemy {
+  kind: EnemyKind;
+  pose: EnemyPose;
+  stunned: boolean;
+}
+
 export interface RenderFrame {
   level: LevelData;
   /** Trap sprites of this frame (TrapRuntime.sprites()). */
@@ -40,6 +50,8 @@ export interface RenderFrame {
   /** Hide the own player this frame (blinking while invulnerable). */
   meHidden?: boolean;
   others: readonly RenderPlayer[];
+  /** Enemies of the current level (positions already interpolated). */
+  enemies?: readonly RenderEnemy[];
   particles: readonly Particle[];
   /** 0 = fully visible, 1 = black. */
   fade: number;
@@ -231,6 +243,7 @@ export class Renderer {
     const me = frame.me;
     for (const door of level.doors) this.drawDoor(ctx, door, theme, me, frame.time);
     this.drawCoins(ctx, frame);
+    if (frame.enemies) for (const e of frame.enemies) this.drawEnemy(ctx, e, frame.time);
 
     // 6. other players, 7. own player
     for (const p of frame.others) this.drawPlayer(ctx, p);
@@ -350,6 +363,24 @@ export class Renderer {
       ctx.fillStyle = '#fbbf24';
       ctx.fillRect(x + 6, y + 5, 8, 10);
     }
+  }
+
+  private drawEnemy(ctx: CanvasRenderingContext2D, e: RenderEnemy, time: number): void {
+    const { pose } = e;
+    const sheet = this.assets.enemies;
+    if (!sheet) {
+      ctx.fillStyle = e.stunned ? '#94a3b8' : '#dc2626';
+      ctx.fillRect(Math.round(pose.x), Math.round(pose.y), pose.w, pose.h);
+      return;
+    }
+    const S = ENEMY_SHEET;
+    const frames = e.stunned ? S.STUN_FRAMES : pose.moving ? S.MOVE_FRAMES : S.IDLE_FRAMES;
+    const fps = e.stunned ? 4 : pose.moving ? (e.kind === 'mouse' ? 14 : 8) : 3;
+    const col = frames[Math.floor(time * fps) % frames.length];
+    const row = 2 * ENEMY_KINDS.indexOf(e.kind) + (pose.facing === 'left' ? 1 : 0);
+    const dx = Math.round(pose.x + (pose.w - S.frameWidth) / 2);
+    const dy = e.kind === 'crow' ? Math.round(pose.y + (pose.h - S.frameHeight) / 2) : Math.round(pose.y + pose.h - S.frameHeight);
+    ctx.drawImage(sheet, col * S.frameWidth, row * S.frameHeight, S.frameWidth, S.frameHeight, dx, dy, S.frameWidth, S.frameHeight);
   }
 
   private drawPlayer(ctx: CanvasRenderingContext2D, p: RenderPlayer): void {

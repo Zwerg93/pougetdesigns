@@ -19,6 +19,7 @@ Benötigt: Python 3 + Pillow.
 | `themes/<id>-bg.png` | 480×240 Parallax-Hintergrund, horizontal nahtlos, teiltransparent (Himmel-Verlauf aus dem Manifest) |
 | `themes/<id>-traps.png` | 160×40 Fallen-Sheet nach `TrapSprite` (Feder, Bröckel-Plattform, Blumentopf/Wollknäuel, Mausefalle) |
 | `items.png` | 160×40: Münze 0–5 (Drehung), Funkeln 8–11 |
+| `enemies.png` | 192×128: Gegner (Hund, Roboter, Maus, Krähe), Frames 24×16, Layout `ENEMY_SHEET` in `game/shared/enemies.ts` |
 | `characters/cat01..cat05.png` | 320×200, Frames 40×40, 8 Spalten (s. u.) |
 | `manifest.json` | `GameManifest` |
 

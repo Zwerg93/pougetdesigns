@@ -264,3 +264,16 @@ export function touchingHazard(player: PlayerState, level: CollisionGrid): boole
   }
   return false;
 }
+
+/**
+ * Player entering a level through a door: placed like createPlayer on the spawn, looking into the
+ * level. The horizontal speed of `carried` (the player as it touched the door) is kept when it points
+ * into the level, so a held direction continues seamlessly after the transition.
+ */
+export function enterPlayer(spawn: Point, arriveFrom: 'left' | 'right', carried?: PlayerState | null): PlayerState {
+  const p = createPlayer(spawn);
+  const dir = arriveFrom === 'left' ? 1 : -1;
+  p.facing = dir > 0 ? 'right' : 'left';
+  if (carried && carried.vx * dir > 0) p.vx = Math.max(-PHYSICS.maxRunSpeed, Math.min(PHYSICS.maxRunSpeed, carried.vx));
+  return p;
+}

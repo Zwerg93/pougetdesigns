@@ -5,3 +5,4 @@ export * from './seed';
 export * from './level/generate';
 export * from './physics';
 export * from './traps';
+export * from './enemies';

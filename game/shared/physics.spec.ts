@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canCollect, createPlayer, PHYSICS, stepPlayer, touchingDoor, touchingHazard, animationFor } from './physics';
+import { canCollect, createPlayer, enterPlayer, PHYSICS, stepPlayer, touchingDoor, touchingHazard, animationFor } from './physics';
 import { Collision, InputState, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerState, TILE_SIZE } from './types';
 import { levelFromAscii } from './test-utils';
 import { reachabilityLimits, Reachability } from './level/reachability';
@@ -341,3 +341,35 @@ function toRows(level: ReturnType<typeof levelFromAscii>, pad: { x: number; y: n
   }
   return rows;
 }
+
+describe('enterPlayer (door transitions)', () => {
+  it('keeps running speed into the level and faces inwards', () => {
+    const carried = createPlayer({ x: 5, y: 9 });
+    carried.vx = PHYSICS.maxRunSpeed;
+    const p = enterPlayer({ x: 2, y: 9 }, 'left', carried);
+    expect(p.vx).toBe(PHYSICS.maxRunSpeed);
+    expect(p.facing).toBe('right');
+    expect(p.x).toBe(createPlayer({ x: 2, y: 9 }).x);
+
+    carried.vx = -PHYSICS.maxRunSpeed;
+    const q = enterPlayer({ x: 20, y: 9 }, 'right', carried);
+    expect(q.vx).toBe(-PHYSICS.maxRunSpeed);
+    expect(q.facing).toBe('left');
+  });
+
+  it('drops speed that points back to the door', () => {
+    const carried = createPlayer({ x: 5, y: 9 });
+    carried.vx = -1;
+    expect(enterPlayer({ x: 2, y: 9 }, 'left', carried).vx).toBe(0);
+    expect(enterPlayer({ x: 2, y: 9 }, 'left', null).vx).toBe(0);
+  });
+
+  it('a held direction keeps the player running without a restart', () => {
+    const carried = createPlayer({ x: 5, y: 9 });
+    carried.vx = PHYSICS.maxRunSpeed;
+    const p = enterPlayer({ x: 2, y: 10 }, 'left', carried);
+    const x0 = p.x;
+    stepPlayer(p, input({ right: true }), OPEN);
+    expect(p.x - x0).toBeCloseTo(PHYSICS.maxRunSpeed, 5);
+  });
+});

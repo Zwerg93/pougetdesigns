@@ -10,6 +10,14 @@ import {
   coinCenter,
   createPlayer,
   DEFAULT_DIFFICULTY,
+  enterPlayer,
+  enemyContact,
+  enemyPose,
+  levelEnemies,
+  stompBounce,
+  STUN_STEPS,
+  type EnemyPose,
+  type EnemySpawn,
   generateLevel,
   touchingHazard,
   stepPlayer,
@@ -32,7 +40,7 @@ import { centerCamera, followCamera, type CameraConfig, type CameraPos } from '.
 import type { InputController } from './input';
 import { FixedStepLoop } from './loop';
 import { ParticleSystem } from './particles';
-import { Renderer, type RenderPlayer } from './renderer';
+import { Renderer, type RenderEnemy, type RenderPlayer } from './renderer';
 import type { ProgressStore } from './storage';
 
 export interface HudState {
@@ -118,6 +126,12 @@ interface Transition {
   arriveFrom: 'left' | 'right';
 }
 
+/** A stomped enemy: frozen where it was hit, harmless until `until` (level steps). */
+interface Stunned {
+  pose: EnemyPose;
+  until: number;
+}
+
 interface Remote {
   info: NetPlayer;
   buffer: SnapshotBuffer;
@@ -149,6 +163,7 @@ export class Game {
   private player!: PlayerState;
   private prev: Point = { x: 0, y: 0 };
   private entrySpawn: Point = { x: 0, y: 0 };
+  private entryFrom: 'left' | 'right' = 'left';
   private camera: CameraPos = { x: 0, y: 0 };
   private transition: Transition | null = null;
   private steps = 0;
@@ -163,6 +178,11 @@ export class Game {
   private destroyed = false;
   private invulnerable = 0;
   private falls = 0;
+  /** Enemies of the current level and the stomped ones (client-local). */
+  private enemies: EnemySpawn[] = [];
+  private readonly stunned = new Map<string, Stunned>();
+  /** Steps since entering the current level (enemy clock in single player, stun timer). */
+  private levelSteps = 0;
 
   constructor(private readonly opts: GameOptions) {
     this.seed = opts.welcome?.seed ?? opts.seed;
@@ -261,12 +281,17 @@ export class Game {
     return s;
   }
 
-  private enterLevel(index: number, arriveFrom: 'left' | 'right'): void {
+  /** @param carried the player as it touched the door: its running speed carries over into the new level. */
+  private enterLevel(index: number, arriveFrom: 'left' | 'right', carried: PlayerState | null = null): void {
     this.levelIndex = index;
     this.level = this.getLevel(index);
     this.traps = new TrapRuntime(this.level);
     this.entrySpawn = arriveFrom === 'left' ? this.level.spawnLeft : this.level.spawnRight;
-    this.spawnPlayer();
+    this.entryFrom = arriveFrom;
+    this.spawnPlayer(carried);
+    this.enemies = levelEnemies(this.level);
+    this.stunned.clear();
+    this.levelSteps = 0;
     this.particles.clear();
     this.emitHud();
     this.emitPlayers();
@@ -277,10 +302,10 @@ export class Game {
     this.opts.net?.sendState(this.netState(), true);
   }
 
-  private spawnPlayer(): void {
-    this.player = createPlayer(this.entrySpawn);
-    // coming back through the right door: look into the level
-    if (this.entrySpawn === this.level.spawnRight && this.levelIndex > 0) this.player.facing = 'left';
+  private spawnPlayer(carried: PlayerState | null = null): void {
+    // look into the level; through a door the running speed is kept (held direction continues)
+    this.player = carried ? enterPlayer(this.entrySpawn, this.entryFrom, carried) : createPlayer(this.entrySpawn);
+    if (!carried && this.entryFrom === 'right' && this.levelIndex > 0) this.player.facing = 'left';
     this.prev = { x: this.player.x, y: this.player.y };
     this.camera = centerCamera(
       this.player.x + PLAYER_WIDTH / 2,
@@ -318,12 +343,13 @@ export class Game {
     this.particles.update();
 
     const tr = this.transition;
+    this.levelSteps++;
     if (tr) {
       this.opts.input.sample();
       this.prev = { x: this.player.x, y: this.player.y };
       tr.t++;
       if (tr.phase === 'out' && tr.t >= FADE_STEPS) {
-        this.enterLevel(tr.targetIndex, tr.arriveFrom);
+        this.enterLevel(tr.targetIndex, tr.arriveFrom, this.player);
         tr.phase = 'in';
         tr.t = 0;
       } else if (tr.phase === 'in' && tr.t >= FADE_STEPS) {
@@ -361,6 +387,8 @@ export class Game {
       return;
     }
 
+    if (this.checkEnemies(input.jump)) return;
+
     this.checkCoins();
 
     const door = touchingDoor(p, this.level);
@@ -369,7 +397,8 @@ export class Game {
       if (target >= 0) {
         this.transition = { phase: 'out', t: 0, targetIndex: target, arriveFrom: door.side === 'right' ? 'left' : 'right' };
         this.opts.audio.door();
-        this.opts.input.releaseAll();
+        // Do NOT release the input here: held keys/touch buttons get no new "down" event after the
+        // transition, so releasing them made the cat stop although the direction was still held.
       }
     }
 
@@ -396,6 +425,46 @@ export class Game {
     this.invulnerable = INVULNERABLE_STEPS;
     this.emitHud();
     this.opts.net?.sendState(this.netState(), true);
+  }
+
+  /**
+   * Enemy clock in steps. Single player: steps since entering the level. Multiplayer: a shared
+   * wall clock, so everybody in the room sees the enemies (nearly) in the same place.
+   */
+  private enemyClock(alpha = 0): number {
+    if (this.opts.net) return Date.now() / STEP_MS; // continuous already, no interpolation needed
+    return this.levelSteps + alpha;
+  }
+
+  /** Stomps and enemy hits. Returns true if the player was sent back to the spawn. */
+  private checkEnemies(jumpHeld: boolean): boolean {
+    for (const [id, s] of this.stunned) {
+      if (s.until > this.levelSteps) continue;
+      this.stunned.delete(id);
+      const e = this.enemies.find((x) => x.id === id);
+      if (e) {
+        const pose = enemyPose(e, this.enemyClock());
+        this.particles.dust(pose.x + pose.w / 2, pose.y + pose.h, '#cbd5e1');
+      }
+    }
+    if (this.enemies.length === 0) return false;
+    const p = this.player;
+    const t = this.enemyClock();
+    for (const e of this.enemies) {
+      if (this.stunned.has(e.id)) continue;
+      const pose = enemyPose(e, t);
+      const contact = enemyContact(p, this.prev.y, pose);
+      if (contact === 'stomp') {
+        stompBounce(p, jumpHeld);
+        this.stunned.set(e.id, { pose: { ...pose, moving: false }, until: this.levelSteps + STUN_STEPS });
+        this.particles.dust(pose.x + pose.w / 2, pose.y, '#fde68a');
+        this.opts.audio.stomp();
+      } else if (contact === 'hit' && this.invulnerable === 0) {
+        this.hitHazard();
+        return true;
+      }
+    }
+    return false;
   }
 
   private checkCoins(): void {
@@ -481,6 +550,13 @@ export class Game {
       others.push({ x: s.x, y: s.y, anim: s.anim, animTime: time - r.animStart, characterId: r.info.character, name: r.info.name });
     }
 
+    const enemies: RenderEnemy[] = [];
+    const et = this.enemyClock(this.paused ? 0 : alpha);
+    for (const e of this.enemies) {
+      const s = this.stunned.get(e.id);
+      enemies.push({ kind: e.kind, pose: s ? s.pose : enemyPose(e, et), stunned: !!s });
+    }
+
     let fade = 0;
     const tr = this.transition;
     if (tr) fade = tr.phase === 'out' ? tr.t / FADE_STEPS : 1 - tr.t / FADE_STEPS;
@@ -494,6 +570,7 @@ export class Game {
       me: { x, y, anim, animTime: time - this.animStart, characterId: this.opts.characterId },
       meHidden: this.invulnerable > 0 && Math.floor(this.invulnerable / 4) % 2 === 1,
       others,
+      enemies,
       particles: this.particles.list,
       fade,
       debug: this.debug,

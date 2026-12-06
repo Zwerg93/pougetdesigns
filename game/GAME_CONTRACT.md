@@ -43,6 +43,11 @@ export function coinCenter(coin: CoinSpawn): Point;           // in px
 export function canCollect(player: PlayerState | Point, coin: CoinSpawn): boolean; // Punkt = Hitbox oben links in px
 export function touchingDoor(player: PlayerState, level: LevelData): DoorSpawn | null;
 export function touchingHazard(player: PlayerState, level: LevelData): boolean; // Stacheln/Mausefalle berührt → Client setzt Spieler auf den Spawn, über den er das Level betreten hat
+export function enterPlayer(spawn: Point, arriveFrom: 'left' | 'right', carried?: PlayerState | null): PlayerState;
+// Spieler nach einem Türübergang: wie createPlayer, schaut ins Level und behält die Laufgeschwindigkeit von `carried`,
+// wenn sie ins Level zeigt. Der Client gibt beim Türübergang KEINE gehaltenen Eingaben frei (keine releaseAll()),
+// damit eine gehaltene Richtung (Tastatur/Touch/Gamepad) nach dem Übergang nahtlos weiterläuft.
+
 
 // traps.ts (Laufzeit der Fallen, nur Client)
 export class TrapRuntime {
@@ -51,6 +56,14 @@ export class TrapRuntime {
   step(player: PlayerState): TrapEvents;   // nach stepPlayer; ev.hit = wie Stacheln behandeln
   sprites(): TrapSpriteDraw[];             // was der Renderer aus dem Fallen-Sheet zeichnet
 }
+
+// enemies.ts (Gegner, rein clientseitig, nicht im Netzwerkprotokoll)
+export type EnemyKind = 'dog' | 'robot' | 'mouse' | 'crow';
+export function levelEnemies(level: LevelData): EnemySpawn[];  // deterministisch aus (seed, index, difficulty, collision)
+export function enemyPose(e: EnemySpawn, t: number): EnemyPose; // geschlossene Form, t in Steps (beliebige Uhr)
+export function enemyContact(player: PlayerState, prevY: number, pose: EnemyPose): 'stomp' | 'hit' | null;
+export function stompBounce(player: PlayerState, jumpHeld: boolean): void;
+export function enemyCount(index: number, columns: number, difficulty?: Difficulty): number;
 ```
 
 Garantien von `generateLevel`:
@@ -106,6 +119,28 @@ braucht davon nichts: Münzen prüft er wie bisher mit `canCollect` auf dem glei
 diese und Töpfe zeichnet der Client aus `themes/<id>-traps.png` (`TrapSprite`, `ThemeManifest.traps`),
 die Feder im Tile **über** dem Feder-Tile.
 
+## Gegner (`game/shared/enemies.ts`)
+
+Wachhund (`dog`), Staubsaugerroboter (`robot`), Maus (`mouse`) patrouillieren auf dem Boden hin und her
+(mit Pause an den Enden), die Krähe (`crow`) fliegt wippend durch offene Luft.
+
+- **Kein Teil von `LevelData`** und nicht im Protokoll: `levelEnemies(level)` berechnet die Gegner aus dem
+  fertigen Level mit eigenem RNG-Strom (`difficultyLevelSeed(...) ^ 0x6e3b1d27`). `generateLevel` bleibt byte-gleich,
+  der Server kennt keine Gegner.
+- **Bewegung** ist eine reine Funktion der Zeit (`enemyPose(e, t)`). Der Client nutzt im Einzelspiel die Steps seit
+  Levelbetritt, im Multiplayer eine gemeinsame Wanduhr (`Date.now() / STEP_MS`), damit alle im Raum die Gegner
+  (fast) gleich sehen. Betäubte Gegner sind lokaler Client-Zustand.
+- **Berührung** von der Seite/unten = wie Stacheln zurück zum Eintritts-Spawn (zählt als Sturz, danach kurz
+  unverwundbar). **Draufspringen** (Füße im vorigen Step über der Gegner-Oberkante) = Stomp: Spieler federt ab
+  (`STOMP_BOUNCE`, mit gehaltenem Sprung höher), Gegner ist `STUN_STEPS` (6 s) betäubt und harmlos.
+- **Staffelung** (`enemyCount`, `enemySpeedFactor`): Leicht 0 in Level 0–1, danach max. 2, nur Roboter/Maus,
+  langsam (×0,7). Normal 1 + 0,75·Index (max. Spalten/10), Hund ab Level 1, Krähe ab Level 3, ×1,0–1,24.
+  Schwer 2 + Index (max. Spalten/7), alle Arten, ×1,3–1,62 und kürzere Pausen.
+- **Erreichbarkeit**: Bodengegner nur auf ebenen Läufen mit festem Boden/Plattform darunter und 3 freien Tiles
+  darüber (immer überspringbar; Landen auf einem Gegner ist ein Stomp, nie ein Treffer), nie auf Stacheln. Krähen
+  nur in Luft mit einer freien Reihe darüber und zwei darunter. Mindestens `ENEMY_SPAWN_CLEARANCE` (5) Tiles Abstand
+  zu beiden Spawns (und damit zu den Türen). Gegner bewegen sich und sind betäubbar – sie blockieren nie dauerhaft.
+
 ## Assets (`public/game`, ausgeliefert unter `/game/...`)
 
 - `manifest.json` vom Typ `GameManifest`.
@@ -115,6 +150,9 @@ die Feder im Tile **über** dem Feder-Tile.
   (0–2 Feder idle/gedrückt/Start, 3–5 Bröckel-Plattform heil/rissig/Trümmer, 6–7 Topf/Scherben, 8–9 Mausefalle scharf/zu).
   Im Manifest als optionales `traps` je Theme.
 - `items.png`: 160×40, Münze (Frames 0–5), Funkeln (8–11).
+- `enemies.png`: 192×128, Frames 24×16, 8 Spalten, je Gegnerart zwei Zeilen (rechts, gespiegelt links) in der
+  Reihenfolge `ENEMY_KINDS` (dog, robot, mouse, crow). Spalten 0–3 laufen, 4–5 Pause, 6–7 betäubt. Gezeichnet
+  unten-mittig auf der Hitbox (Krähe: zentriert). Manifest-Feld `enemies` (optional; fehlt es, zeichnet der Client Kästen).
 - `characters/<id>.png` + Eintrag in `manifest.json` (`CharacterManifest`).
 
 ## Netzwerk

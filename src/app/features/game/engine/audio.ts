@@ -102,6 +102,13 @@ export class GameAudio {
     this.tone(700, 0.04, 0.1, 'sawtooth', 0.2, 200);
   }
 
+  /** Landed on an enemy. */
+  stomp(): void {
+    if (!this.ready()) return;
+    this.tone(660, 0, 0.08, 'square', 0.35, 220);
+    this.tone(880, 0.06, 0.1, 'triangle', 0.3, 1320);
+  }
+
   door(): void {
     if (!this.ready()) return;
     this.tone(220, 0, 0.25, 'triangle', 0.7, 660);

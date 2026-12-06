@@ -7,6 +7,7 @@ Draws every game graphic in code (no external artwork) and writes:
   public/game/themes/<id>-bg.png    480x240 parallax background (horizontally seamless)
   public/game/themes/<id>-traps.png 160x40  trap sheet (layout = `TrapSprite` in game/shared/types.ts)
   public/game/items.png             160x40  coin spin + sparkle
+  public/game/enemies.png           192x128 enemies (dog, robot, mouse, crow), see ENEMY_SHEET
   public/game/characters/<id>.png   320x200 cat sheets (40px frames) cut from the purchased catset pack
   public/game/manifest.json         GameManifest
   game/assets-src/preview/*         enlarged atlas views and rendered test scenes (not shipped)
@@ -1689,6 +1690,164 @@ def build_items():
     return img
 
 
+# ---- enemies: public/game/enemies.png (layout: ENEMY_SHEET in game/shared/enemies.ts) ---------
+# 24x16 frames, 8 columns, two rows per kind (dog, robot, mouse, crow): facing right, mirrored left.
+# Columns 0-3 move cycle, 4-5 idle, 6-7 stunned. Ground kinds stand on the bottom row (hitbox
+# bottom-centred), the crow is centred. Hitboxes: dog 16x12, robot 16x8, mouse 10x6, crow 14x10.
+
+EF_W, EF_H = 24, 16
+ENEMY_ORDER = ['dog', 'robot', 'mouse', 'crow']
+ENEMY_PAL = pal_from({
+    'o': '#1c1410',
+    'fur': ['#8a5426', '#b87a3c', '#dca468'],
+    'furd': ['#5a3416', '#734420', '#8a5426'],
+    'collar': ['#9a1c1c', '#d42c2c', '#f06060'],
+    'metal': ['#5c6470', '#8d97a5', '#c8d0da'],
+    'dark': ['#26292e', '#3a3f46', '#50565e'],
+    'mouse': ['#6e6a72', '#9b97a0', '#c9c5cc'],
+    'pink': ['#c46a80', '#e893a8', '#ffc4d2'],
+    'crow': ['#141824', '#262c3e', '#434c66'],
+    'beak': ['#b77a12', '#e8a820', '#ffd860'],
+})
+E_WHITE, E_BLACK = C('#ffffff'), C('#101010')
+E_STAR, E_STAR2 = C('#ffe070'), C('#fffbe0')
+E_LED_R, E_LED_G = C('#ff3b3b'), C('#5dff7a')
+
+
+def enemy_stars(img, f, cx, top):
+    """Two little stars circling above a stunned enemy (f = 0/1)."""
+    pts = [(-5, 0), (4, -1)] if f == 0 else [(-3, -1), (5, 0)]
+    for dx, dy in pts:
+        x, y = cx + dx, top + dy
+        put(img, x, y, E_STAR2)
+        for ddx, ddy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            put(img, x + ddx, y + ddy, E_STAR)
+
+
+def enemy_dog(f):
+    """Guard dog, hitbox x 4..19, y 4..15."""
+    move, idle, stun = f < 4, 4 <= f < 6, f >= 6
+    s = Sprite(EF_W, EF_H)
+    bob = 1 if move and f % 2 == 1 else 0
+    sniff = 2 if idle and f == 5 else 0
+    # legs (4 phases): x of back-back, back-front, front-back, front-front
+    legs = [(5, 8, 13, 16), (6, 7, 14, 15), (7, 6, 15, 14), (6, 7, 14, 15)][f] if move else (5, 8, 13, 16)
+    for lx in legs:
+        s.rect(lx, 12, lx, 15, 'furd')
+    # body, tail (up, wagging)
+    s.ellipse(10.5, 10 + bob, 6, 2.6, 'fur')
+    tail = [(3, 5), (2, 6), (3, 5), (4, 5)][f % 4] if not stun else (2, 11)
+    s.line(5, 9 + bob, tail[0], tail[1] + bob, 'fur')
+    # neck + head raised above the body
+    hy = 6 + bob + sniff
+    s.rect(15, hy + 1, 17, 10 + bob, 'fur')
+    s.ellipse(17.5, hy, 2.6, 2.4, 'fur')
+    s.rect(19, hy + 1, 21, hy + 2, 'fur.2')  # muzzle
+    img = s.render(ENEMY_PAL)
+    # floppy ear, collar with tag, nose, eye
+    for (x, y) in ((15, hy - 2), (16, hy - 2), (15, hy - 1), (15, hy), (15, hy + 1)):
+        put(img, x, y, ENEMY_PAL['furd'][0])
+    for y in (hy + 3, hy + 4):
+        if y <= 10 + bob:
+            put(img, 16, y, ENEMY_PAL['collar'][1]); put(img, 17, y, ENEMY_PAL['collar'][1])
+    put(img, 17, min(hy + 5, 11 + bob), E_STAR)
+    put(img, 21, hy + 1, E_BLACK)
+    if stun:
+        put(img, 18, hy - 1, E_BLACK); put(img, 19, hy - 2, E_BLACK); put(img, 19, hy, E_BLACK)
+        enemy_stars(img, f - 6, 15, 1)
+    else:
+        put(img, 18, hy - 1, E_WHITE)
+        put(img, 19, hy - 1, E_BLACK)
+    return img
+
+
+def enemy_robot(f):
+    """Vacuum robot, hitbox x 4..19, y 8..15."""
+    s = Sprite(EF_W, EF_H)
+    s.ellipse(11.5, 12, 7.5, 3, 'metal')
+    s.rect(5, 14, 18, 15, 'dark')
+    s.ellipse(11.5, 11, 3, 1.2, 'dark')  # lid
+    s.rect(18, 11, 19, 13, 'dark')  # bumper front
+    img = s.render(ENEMY_PAL)
+    # brushes / wheels: spinning dots
+    for i in range(3):
+        x = 6 + ((i * 5 + f * 2) % 13)
+        put(img, x, 15, C('#9aa3ae'))
+    led = E_LED_R if f in (0, 2, 4, 6) else E_LED_G
+    if f >= 6:
+        led = E_STAR
+        enemy_stars(img, f - 6, 11, 5)
+    put(img, 15, 10, led)
+    put(img, 16, 10, C('#ffffff', 160) if f < 6 else led)
+    return img
+
+
+def enemy_mouse(f):
+    """Mouse, hitbox x 7..16, y 10..15."""
+    s = Sprite(EF_W, EF_H)
+    bob = 1 if f < 4 and f % 2 == 0 else 0
+    s.ellipse(11.5, 13 - bob * 0, 4.5, 2.2, 'mouse')
+    s.ellipse(15.5, 12, 2, 1.6, 'mouse')  # head
+    s.rect(14, 9, 15, 10, 'pink')  # ear
+    feet = [(9, 13), (10, 14), (11, 12), (10, 14)][f % 4] if f < 4 else (9, 13)
+    for lx in feet:
+        s.px(lx, 15, 'pink.1')
+    img = s.render(ENEMY_PAL)
+    # tail
+    wag = [0, 1, 0, -1][f % 4] if f < 6 else 1
+    for i, (x, y) in enumerate([(6, 13), (5, 12), (4, 12 + wag), (3, 11 + wag), (2, 11 + wag)]):
+        put(img, x, y, ENEMY_PAL['pink'][0])
+    put(img, 18, 12, ENEMY_PAL['pink'][1])  # nose
+    if f >= 6:
+        put(img, 16, 11, E_BLACK); put(img, 15, 10, E_BLACK)
+        enemy_stars(img, f - 6, 12, 6)
+    else:
+        put(img, 16, 11, E_BLACK)
+    return img
+
+
+def enemy_crow(f):
+    """Crow, hitbox x 5..18, y 3..12 (centred)."""
+    s = Sprite(EF_W, EF_H)
+    s.ellipse(11, 8, 5, 3, 'crow')  # body
+    s.ellipse(16, 6, 2.5, 2.2, 'crow')  # head
+    s.poly([(5, 7), (2, 6), (2, 10), (6, 9)], 'crow')  # tail
+    if f >= 6:
+        wing = [(8, 8), (13, 8), (11, 11)]
+    else:
+        wing = [
+            [(8, 7), (13, 7), (9, 1)],
+            [(8, 7), (13, 7), (6, 4)],
+            [(8, 7), (13, 7), (7, 10)],
+            [(8, 7), (13, 7), (6, 4)],
+            [(8, 7), (13, 7), (10, 3)],
+            [(8, 7), (13, 7), (9, 11)],
+        ][f]
+    s.poly(wing, 'crow.2')
+    img = s.render(ENEMY_PAL)
+    for x, y in ((19, 6), (20, 6), (19, 7), (21, 7)):
+        put(img, x, y, ENEMY_PAL['beak'][1])
+    put(img, 20, 7, ENEMY_PAL['beak'][0])
+    if f >= 6:
+        put(img, 16, 5, E_STAR); put(img, 17, 6, E_STAR)
+        enemy_stars(img, f - 6, 12, 2)
+    else:
+        put(img, 17, 5, E_WHITE); put(img, 17, 6, C('#ffd860'))
+    return img
+
+
+def build_enemies():
+    makers = {'dog': enemy_dog, 'robot': enemy_robot, 'mouse': enemy_mouse, 'crow': enemy_crow}
+    img = Image.new('RGBA', (8 * EF_W, 2 * len(ENEMY_ORDER) * EF_H), CLEAR)
+    for k, kind in enumerate(ENEMY_ORDER):
+        for f in range(8):
+            fr = makers[kind](f)
+            assert fr.size == (EF_W, EF_H)
+            img.alpha_composite(fr, (f * EF_W, 2 * k * EF_H))
+            img.alpha_composite(fr.transpose(Image.FLIP_LEFT_RIGHT), (f * EF_W, (2 * k + 1) * EF_H))
+    return img
+
+
 # ---- characters: bought "catset" pack (NOT in the repo, see README) --------------------------
 CF = 40  # frame size of the catset strips
 # (id, German name, file prefix in the pack)
@@ -2011,6 +2170,8 @@ def main():
 
     items = build_items()
     items.save(os.path.join(OUT, 'items.png'))
+    enemies = build_enemies()
+    enemies.save(os.path.join(OUT, 'enemies.png'))
 
     catset = DEFAULT_CATSET
     if '--catset' in sys.argv:
@@ -2055,10 +2216,12 @@ def main():
 
     character_preview(cats).save(os.path.join(PREVIEW, 'characters.png'))
     items.resize((items.width * 6, items.height * 6), Image.NEAREST).save(os.path.join(PREVIEW, 'items.png'))
+    enemies.resize((enemies.width * 4, enemies.height * 4), Image.NEAREST).save(os.path.join(PREVIEW, 'enemies.png'))
 
     manifest = {
         'version': 1,
         'items': '/game/items.png',
+        'enemies': '/game/enemies.png',
         'themes': themes,
         'characters': characters,
     }

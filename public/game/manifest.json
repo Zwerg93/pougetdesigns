@@ -1,6 +1,7 @@
 {
   "version": 1,
   "items": "/game/items.png",
+  "enemies": "/game/enemies.png",
   "themes": [
     {
       "id": "meadow",

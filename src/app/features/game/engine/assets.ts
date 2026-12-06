@@ -20,6 +20,8 @@ export interface GameAssets {
   themes: Map<string, ThemeAssets>;
   characters: Map<string, CharacterAssets>;
   items: HTMLImageElement | null;
+  /** Enemy sheet (ENEMY_SHEET layout) or null. */
+  enemies: HTMLImageElement | null;
 }
 
 export const MANIFEST_URL = '/game/manifest.json';
@@ -73,6 +75,7 @@ export async function loadGameAssets(
   const themes = new Map<string, ThemeAssets>();
   const characters = new Map<string, CharacterAssets>();
   const itemsP = track(loadImage(manifest.items));
+  const enemiesP = manifest.enemies ? track(loadImage(manifest.enemies)) : Promise.resolve(null);
   for (const theme of manifest.themes) {
     const entry: ThemeAssets = { theme, tileset: null, background: null, traps: null };
     themes.set(theme.id, entry);
@@ -86,9 +89,10 @@ export async function loadGameAssets(
     track(loadImage(character.sheet)).then((img) => (entry.sheet = img));
   }
   const items = await itemsP;
+  const enemies = await enemiesP;
   await Promise.all(jobs);
   onProgress(1);
-  return { manifest, themeIds: manifest.themes.map((t) => t.id), themes, characters, items };
+  return { manifest, themeIds: manifest.themes.map((t) => t.id), themes, characters, items, enemies };
 }
 
 /** Frame index of an animation at a given time (seconds since the animation started). */
