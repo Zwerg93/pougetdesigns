@@ -521,10 +521,11 @@
                 <section class="space-y-4">
                   <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Levelgenerierung</h3>
                   <ul class="list-disc pl-5 space-y-3">
-                    <li><strong>Wave Function Collapse auf Chunk-Ebene</strong>: Handgebaute Bausteine werden nach Regeln zusammengesetzt, damit jede Welt abwechslungsreich ist und trotzdem gut spielbar bleibt.</li>
-                    <li><strong>Mehrere Stockwerke</strong>: Level haben bis zu drei Ebenen mit Raumraster, Leitern und Fallschächten, ähnlich wie man es aus klassischen Höhlen-Plattformern kennt.</li>
-                    <li><strong>Fallen und Gegner</strong>: Sprungfedern, bröckelnde Plattformen, fallende Blumentöpfe und Mausefallen. Dazu Hunde, Roboter, Mäuse und Krähen, die man per Sprung ausschaltet.</li>
-                    <li><strong>Deterministisch</strong>: Alles, vom Gelände bis zur Gegnerposition, folgt aus dem Seed. Darum können Freunde dieselbe Welt teilen.</li>
+                    <li><strong>Zweistufige Generierung</strong>: Zuerst legt ein Raumraster pro Seed den Hauptweg über bis zu drei Stockwerke fest, mit Leitern, Falltüren und Nebenräumen. Danach füllt Wave Function Collapse die Räume mit handgebauten Bausteinen, deren Kanten zusammenpassen müssen. Dazu kommen eigene Räume pro Welt, etwa Garten, Kristallhöhle oder Dachboden, und kleine Geheimecken.</li>
+                    <li><strong>Garantiert lösbar</strong>: Eine A*-Suche prüft jedes Level mit Sprung-, Fall- und Federbahnen, die aus der echten Spielphysik berechnet sind. Die Tür und jede Münze müssen erreichbar sein, und man darf nirgends feststecken. Ein Test spielt die ganze Route mit der Physik nach.</li>
+                    <li><strong>Spannungskurve</strong>: Jeder Raum ist eine Ruhezone, normal oder dicht. Nach einem schweren Abschnitt folgt immer eine Pause, und Abstandsregeln verhindern unfaire Kombinationen wie eine Falle direkt hinter der Tür.</li>
+                    <li><strong>Fallen und Gegner</strong>: Sprungfedern, bröckelnde Plattformen, fallende Blumentöpfe und Mausefallen. Dazu Hunde, Roboter, Mäuse und Krähen, die man per Sprung ausschaltet. Leicht, Normal und Schwer skalieren alles.</li>
+                    <li><strong>Deterministisch</strong>: Seed und Schwierigkeit erzeugen auf jedem Gerät und auf dem Server exakt dasselbe Level. Darum kann der Server im Multiplayer jede eingesammelte Münze gegen dieselbe Welt prüfen.</li>
                   </ul>
                 </section>
 
@@ -533,7 +534,7 @@
                   <div (click)="openLightbox('catcrime/debug-ansicht.webp')" class="relative aspect-[2/1] w-full rounded-lg overflow-hidden border border-brand-line dark:border-white/5 cursor-zoom-in hover:opacity-95 transition-opacity">
                     <img ngSrc="catcrime/debug-ansicht.webp" fill alt="Debug-Ansicht mit eingeblendetem Kollisionsraster und berechnetem Laufweg" class="object-cover [image-rendering:pixelated]" sizes="(max-width: 1024px) 100vw, 60vw">
                   </div>
-                  <p class="text-sm">Mit <kbd class="px-1.5 py-0.5 rounded border border-brand-line dark:border-white/10 text-xs font-mono">F3</kbd> zeigt das Spiel Kollisionsflächen und den berechneten Weg durchs Level. Damit prüfe ich, ob jede generierte Welt lösbar ist.</p>
+                  <p class="text-sm">Mit <kbd class="px-1.5 py-0.5 rounded border border-brand-line dark:border-white/10 text-xs font-mono">F3</kbd> zeigt das Spiel Kollisionsflächen, Räume und den berechneten Weg durchs Level. So sehe ich direkt, was der Generator gebaut hat.</p>
                 </section>
 
                 <section class="space-y-4">
@@ -541,7 +542,7 @@
                   <ul class="list-disc pl-5 space-y-3">
                     <li><strong>Räume per Code</strong>: Ein eigener Node.js-Server synchronisiert die Spieler über WebSockets. Raum erstellen, Code teilen, gemeinsam spielen.</li>
                     <li><strong>Klein, aber stabil</strong>: Der Spielserver läuft als Docker-Container mit rund 16&nbsp;MB Arbeitsspeicher auf demselben kleinen Server wie diese Website.</li>
-                    <li><strong>CI/CD</strong>: Jeder Push auf den Hauptzweig wird automatisch getestet, gebaut und ausgerollt. Über 100 automatisierte Tests sichern Physik, Generierung und Server ab.</li>
+                    <li><strong>CI/CD</strong>: Jeder Push auf den Hauptzweig wird automatisch getestet, gebaut und ausgerollt. Automatisierte Tests sichern Physik, Generierung und Server ab, die Levelregeln werden über Hunderte Seeds pro Stufe geprüft.</li>
                     <li><strong>Für alle Geräte</strong>: Steuerung per Tastatur, Gamepad oder Touch.</li>
                   </ul>
                 </section>
