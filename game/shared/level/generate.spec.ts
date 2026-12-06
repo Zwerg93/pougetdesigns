@@ -210,7 +210,8 @@ describe('generateLevel', () => {
     const avg = totalMs / count;
     // eslint-disable-next-line no-console
     console.log(`${difficulty}: generated ${count} levels: avg ${avg.toFixed(2)} ms, max ${maxMs.toFixed(1)} ms, attempts`, Object.fromEntries(attempts));
-    expect(avg).toBeLessThan(40);
+    // CI-Runner sind deutlich langsamer als ein Entwickler-Rechner: dort großzügigere Grenze.
+    expect(avg).toBeLessThan(process.env.CI ? 80 : 40);
   }, 300_000);
 
   it('hard is measurably harder than normal, normal harder than easy', () => {
