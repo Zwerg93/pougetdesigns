@@ -9,6 +9,7 @@ export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = [
   'https://pougetdesigns.com',
   'https://www.pougetdesigns.com',
   'http://localhost:4200',
+  'http://localhost:4000',
 ];
 
 export interface ServerConfig {

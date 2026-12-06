@@ -25,6 +25,12 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://pougetdesigns.com/spiel</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://pougetdesigns.com/kontakt</loc>
     <lastmod>2026-06-28</lastmod>
     <changefreq>monthly</changefreq>

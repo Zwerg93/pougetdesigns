@@ -1,0 +1,304 @@
+<section class="relative bg-brand-light dark:bg-brand-dark transition-colors duration-300 py-10 lg:py-14">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- Header -->
+    <header class="mb-6 space-y-3">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-primary/5 dark:bg-white/5 border border-brand-primary/10 dark:border-white/10 text-xs font-bold uppercase tracking-wider text-brand-primary dark:text-brand-secondary">
+        <span class="w-2 h-2 rounded-full bg-brand-secondary"></span>
+        Mini-Spiel • Pixel-Plattformer
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-brand-text-head dark:text-white">
+        Cat<span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-primary to-brand-secondary">crime</span>
+      </h1>
+      <p class="text-brand-text-body dark:text-gray-400 max-w-2xl">
+        Eine diebische Katze, glänzende Münzen und unzählige Welten: Jeder Seed erzeugt eine eigene Welt aus Leveln, die über Türen verbunden sind. Spiel allein oder lade Freunde per Raumcode ein.
+      </p>
+    </header>
+
+    <!-- Stage + menu -->
+    <div class="relative">
+      <div
+        #stage
+        class="stage relative w-full aspect-[2/1] overflow-hidden rounded-2xl bg-slate-950 shadow-xl shadow-brand-primary/10 ring-1 ring-slate-900/10 dark:ring-white/10 outline-none focus-visible:ring-4 focus-visible:ring-brand-secondary touch-none select-none"
+        tabindex="0"
+        role="application"
+        aria-roledescription="Spiel"
+        aria-label="Spielfläche Catcrime. Steuerung mit Pfeiltasten oder WASD, springen mit Leertaste."
+        (focusin)="onStageFocusChange()"
+        (focusout)="onStageFocusChange()"
+        (pointerdown)="onStagePointerDown($event)"
+      >
+        <canvas #canvas class="absolute inset-0 w-full h-full [image-rendering:pixelated]" [class.invisible]="phase() !== 'playing'" aria-hidden="true"></canvas>
+
+        @if (phase() !== 'playing') {
+          <!-- Title screen -->
+          <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950 text-center px-4">
+            <div class="absolute inset-x-0 bottom-0 h-1/4 bg-[repeating-linear-gradient(90deg,#1e293b_0_20px,#334155_20px_40px)] opacity-60" aria-hidden="true"></div>
+            <p class="pixel-title font-mono text-3xl sm:text-6xl font-black tracking-[0.2em] text-brand-secondary">CATCRIME</p>
+            <p class="text-xs sm:text-sm text-slate-300">Sammle Münzen · Finde Türen · Entdecke Welten</p>
+            @if (assetsState() === 'loading' || assetsState() === 'idle') {
+              <div class="w-40 sm:w-56 h-2 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-label="Spielgrafiken werden geladen" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="(assetsProgress() * 100).toFixed(0)">
+                <div class="h-full bg-brand-secondary transition-[width] duration-200" [style.width.%]="assetsProgress() * 100"></div>
+              </div>
+            }
+            @if (phase() === 'connecting') {
+              <p class="text-sm text-amber-200" role="status">Verbinde mit dem Server …</p>
+            }
+          </div>
+        }
+
+        @if (phase() === 'playing') {
+          <!-- HUD: coins + level -->
+          @if (hud(); as h) {
+            <div class="absolute left-2 top-2 sm:left-3 sm:top-3 flex flex-col gap-1 pointer-events-none text-white text-[11px] sm:text-sm font-semibold" aria-live="polite">
+              <div class="flex items-center gap-2 rounded-lg bg-slate-950/60 backdrop-blur px-2 py-1">
+                <span class="inline-block w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-amber-400 ring-2 ring-amber-200/60" aria-hidden="true"></span>
+                <span><span class="sr-only">Münzen gesamt: </span>{{ h.totalCoins }}</span>
+                <span class="text-white/60">·</span>
+                <span>im Level {{ h.levelCoins }}/{{ h.levelCoinsTotal }}</span>
+              </div>
+              <div class="rounded-lg bg-slate-950/60 backdrop-blur px-2 py-1">
+                Level {{ h.levelIndex + 1 }} · {{ h.themeName }} · {{ difficultyLabel(h.difficulty) }}
+              </div>
+              @if (h.falls > 0) {
+                <div class="w-fit rounded-lg bg-slate-950/60 backdrop-blur px-2 py-1 text-rose-200">Stürze: {{ h.falls }}</div>
+              }
+            </div>
+          }
+
+          <!-- HUD buttons -->
+          <div class="absolute right-2 top-2 sm:right-3 sm:top-3 flex gap-1.5">
+            <button type="button" (click)="toggleSound()" [attr.aria-pressed]="soundOn()" [attr.aria-label]="soundOn() ? 'Ton ausschalten' : 'Ton einschalten'" [title]="soundOn() ? 'Ton aus' : 'Ton an'"
+              class="w-8 h-8 sm:w-9 sm:h-9 grid place-items-center rounded-lg bg-slate-950/60 text-white hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-brand-secondary cursor-pointer">
+              @if (soundOn()) {
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+              } @else {
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+              }
+            </button>
+            <button type="button" (click)="togglePause()" [attr.aria-label]="paused() ? 'Weiterspielen' : 'Pause'" title="Pause (Esc / P)"
+              class="w-8 h-8 sm:w-9 sm:h-9 grid place-items-center rounded-lg bg-slate-950/60 text-white hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-brand-secondary cursor-pointer">
+              @if (paused()) {
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              } @else {
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+              }
+            </button>
+            <button type="button" (click)="toggleFullscreen()" [attr.aria-label]="isFullscreen() ? 'Vollbild verlassen' : 'Vollbild'" title="Vollbild"
+              class="w-8 h-8 sm:w-9 sm:h-9 grid place-items-center rounded-lg bg-slate-950/60 text-white hover:bg-brand-primary focus-visible:outline-2 focus-visible:outline-brand-secondary cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                @if (isFullscreen()) {
+                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>
+                } @else {
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+                }
+              </svg>
+            </button>
+          </div>
+
+          <!-- Multiplayer player list (overlay only in fullscreen / large screens) -->
+          @if (roomCode() && players().length > 0) {
+            <ul class="hidden lg:block absolute right-3 top-14 w-44 rounded-lg bg-slate-950/60 backdrop-blur px-2.5 py-2 text-xs text-white space-y-0.5 pointer-events-none" aria-label="Spieler im Raum">
+              @for (p of players(); track p.id) {
+                <li class="flex justify-between gap-2" [class.text-amber-300]="p.isMe">
+                  <span class="truncate">{{ p.name }}@if (p.isMe) { (du)}</span>
+                  <span class="tabular-nums">{{ p.coins }} · L{{ p.level + 1 }}</span>
+                </li>
+              }
+            </ul>
+          }
+
+          <!-- Debug overlay (F3) -->
+          @if (debugInfo(); as d) {
+            <div class="absolute left-2 bottom-2 rounded-md bg-black/70 px-2 py-1.5 font-mono text-[10px] sm:text-xs leading-tight text-emerald-300 pointer-events-none whitespace-pre">FPS {{ d.fps }}
+Pos {{ d.x }}, {{ d.y }}  Tile {{ d.tx }}/{{ d.ty }}
+v {{ d.vx }}, {{ d.vy }}  Boden {{ d.onGround ? 'ja' : 'nein' }}
+Level {{ d.level }}  Spalten {{ d.columns }}  Münzen {{ d.coins }}
+Versuche {{ d.attempts }}  Gen {{ d.genMs }} ms
+Mitspieler {{ d.remotes }}  Partikel {{ d.particles }}@if (rtt() !== null) {
+Ping {{ rtt() }} ms}</div>
+          }
+
+          <!-- Focus hint -->
+          @if (!stageFocused() && !paused() && !isTouch()) {
+            <button type="button" (click)="focusStage()" class="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-slate-950/70 px-4 py-1.5 text-xs text-white cursor-pointer">
+              Klicke ins Spiel, um zu steuern
+            </button>
+          }
+
+          <!-- Pause overlay -->
+          @if (paused()) {
+            <div class="absolute inset-0 grid place-items-center bg-slate-950/70 backdrop-blur-sm">
+              <div class="text-center space-y-3 px-4">
+                <p class="text-2xl sm:text-3xl font-black text-white">Pause</p>
+                <div class="flex flex-wrap justify-center gap-2">
+                  <button type="button" class="btn-primary !px-5 !py-2" (click)="togglePause()">Weiterspielen</button>
+                  <button type="button" class="inline-flex items-center px-5 py-2 rounded-full border border-white/30 text-white font-bold hover:bg-white/10 cursor-pointer" (click)="backToMenu()">Zum Menü</button>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Touch controls -->
+          @if (isTouch() && !paused()) {
+            <div class="absolute inset-x-0 bottom-0 flex justify-between p-2 sm:p-3 pointer-events-none">
+              <div class="flex gap-2 pointer-events-auto">
+                <button type="button" aria-label="Nach links" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
+                  (pointerdown)="touch('left', true, $event)" (pointerup)="touch('left', false, $event)" (pointercancel)="touch('left', false)" (lostpointercapture)="touch('left', false)" (contextmenu)="$event.preventDefault()">◀</button>
+                <button type="button" aria-label="Nach rechts" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
+                  (pointerdown)="touch('right', true, $event)" (pointerup)="touch('right', false, $event)" (pointercancel)="touch('right', false)" (lostpointercapture)="touch('right', false)" (contextmenu)="$event.preventDefault()">▶</button>
+              </div>
+              <div class="flex gap-2 pointer-events-auto">
+                <button type="button" aria-label="Durch Plattform fallen" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
+                  (pointerdown)="touch('down', true, $event)" (pointerup)="touch('down', false, $event)" (pointercancel)="touch('down', false)" (lostpointercapture)="touch('down', false)" (contextmenu)="$event.preventDefault()">▼</button>
+                <button type="button" aria-label="Springen" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-brand-secondary/50 active:bg-brand-secondary/80 text-white text-xl grid place-items-center touch-none"
+                  (pointerdown)="touch('jump', true, $event)" (pointerup)="touch('jump', false, $event)" (pointercancel)="touch('jump', false)" (lostpointercapture)="touch('jump', false)" (contextmenu)="$event.preventDefault()">▲</button>
+              </div>
+            </div>
+          }
+
+          @if (toast()) {
+            <div class="absolute left-1/2 top-12 -translate-x-1/2 rounded-full bg-brand-accent px-4 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-lg" role="status">{{ toast() }}</div>
+          }
+        }
+      </div>
+
+      <!-- Start menu: below the stage on small screens, on top of it on large screens -->
+      @if (phase() !== 'playing') {
+        <div class="mt-4 lg:mt-0 lg:absolute lg:inset-0 lg:flex lg:items-center lg:justify-center lg:p-6 lg:bg-slate-950/50 lg:rounded-2xl">
+          <div class="w-full lg:max-w-3xl lg:max-h-full lg:overflow-auto rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xl grid gap-5 md:grid-cols-2">
+            <!-- Left column: name + character -->
+            <div class="space-y-4">
+              <div>
+                <label for="cc-name" class="block text-sm font-bold text-brand-text-head dark:text-white mb-1">Dein Name</label>
+                <input id="cc-name" type="text" autocomplete="nickname" [maxLength]="maxNameLength" [value]="name()" (input)="onNameInput($any($event.target).value)"
+                  class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2 text-brand-text-head dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" placeholder="z. B. Miez" />
+              </div>
+              <fieldset>
+                <legend class="text-sm font-bold text-brand-text-head dark:text-white mb-1">Deine Figur</legend>
+                <div class="flex flex-wrap gap-2 min-h-[88px]" role="radiogroup" aria-label="Figur auswählen">
+                  @for (c of characters(); track c.character.id) {
+                    <button type="button" role="radio" [attr.aria-checked]="c.character.id === characterId()" (click)="selectCharacter(c.character.id)"
+                      class="flex flex-col items-center rounded-xl border-2 p-1 bg-slate-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary transition-colors"
+                      [class.border-brand-secondary]="c.character.id === characterId()" [class.border-transparent]="c.character.id !== characterId()">
+                      <app-character-preview [character]="c" [active]="c.character.id === characterId()" />
+                      <span class="text-[11px] font-semibold text-white px-1 pb-0.5">{{ c.character.name }}</span>
+                    </button>
+                  } @empty {
+                    <p class="text-sm text-brand-text-body dark:text-gray-400 self-center">
+                      @if (assetsState() === 'error') { {{ assetsError() }} } @else { Figuren werden geladen … }
+                    </p>
+                  }
+                </div>
+              </fieldset>
+            </div>
+
+            <!-- Right column: seed + modes -->
+            <div class="space-y-4">
+              <div>
+                <label for="cc-seed" class="block text-sm font-bold text-brand-text-head dark:text-white mb-1">Seed <span class="font-normal text-brand-text-body dark:text-gray-400">(leer = Zufall)</span></label>
+                <div class="flex gap-2">
+                  <input id="cc-seed" type="text" autocomplete="off" spellcheck="false" maxlength="16" [value]="seedInput()" (input)="onSeedInput($any($event.target).value)"
+                    class="min-w-0 flex-1 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2 font-mono uppercase text-brand-text-head dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" placeholder="z. B. MIAU-7F3A" />
+                  <button type="button" (click)="rollSeed()" aria-label="Zufälligen Seed würfeln" title="Würfeln"
+                    class="w-11 shrink-0 grid place-items-center rounded-xl border border-slate-300 dark:border-white/15 text-brand-primary dark:text-brand-secondary hover:bg-brand-primary/5 dark:hover:bg-white/5 cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-primary">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/></svg>
+                  </button>
+                </div>
+                <p class="mt-1 min-h-[1.25rem] text-xs text-brand-text-body dark:text-gray-400" aria-live="polite">
+                  @if (best(); as b) { Dein Rekord mit diesem Seed: Level {{ b.maxLevel + 1 }}, {{ b.coins }} Münzen }
+                </p>
+              </div>
+
+              <fieldset>
+                <legend class="text-sm font-bold text-brand-text-head dark:text-white mb-1">Schwierigkeit</legend>
+                <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-white/5 p-1" role="radiogroup" aria-label="Schwierigkeit wählen">
+                  @for (o of difficultyOptions; track o.id) {
+                    <button type="button" role="radio" [attr.aria-checked]="difficulty() === o.id" [title]="o.hint" (click)="selectDifficulty(o.id)"
+                      class="rounded-lg px-2 py-1.5 text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-brand-primary"
+                      [class]="difficulty() === o.id ? 'bg-brand-primary text-white' : 'text-brand-text-body dark:text-gray-300 hover:bg-white/60 dark:hover:bg-white/10'">{{ o.label }}</button>
+                  }
+                </div>
+                <p class="mt-1 text-xs text-brand-text-body dark:text-gray-400">
+                  @for (o of difficultyOptions; track o.id) { @if (o.id === difficulty()) { {{ o.hint }}. } }Beim Beitreten gilt die Stufe des Raums.
+                </p>
+              </fieldset>
+
+              <div class="grid gap-2">
+                <button type="button" class="btn-primary !py-2.5 disabled:opacity-50 disabled:cursor-not-allowed" [disabled]="!canStart()" (click)="startSolo()">Allein spielen</button>
+                <button type="button" class="btn-secondary !py-2.5 disabled:opacity-50 disabled:cursor-not-allowed dark:text-brand-secondary dark:border-brand-secondary dark:hover:text-white" [disabled]="!canStart()" (click)="createRoom()">
+                  {{ busy() === 'create' ? 'Raum wird erstellt …' : 'Raum erstellen' }}
+                </button>
+                <div class="flex gap-2 rounded-full" [class.ring-2]="joinHighlighted()" [class.ring-brand-secondary]="joinHighlighted()">
+                  <label for="cc-room" class="sr-only">Raumcode</label>
+                  <input id="cc-room" type="text" autocomplete="off" spellcheck="false" maxlength="4" [value]="roomInput()" (input)="onRoomInput($any($event.target).value)" (keydown.enter)="joinRoom()"
+                    class="w-24 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-4 py-2 font-mono uppercase tracking-widest text-center text-brand-text-head dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" placeholder="ABCD" />
+                  <button type="button" class="btn-secondary flex-1 !py-2 !px-3 disabled:opacity-50 disabled:cursor-not-allowed dark:text-brand-secondary dark:border-brand-secondary dark:hover:text-white" [disabled]="!canStart()" (click)="joinRoom()">
+                    {{ busy() === 'join' ? 'Trete bei …' : 'Raum beitreten' }}
+                  </button>
+                </div>
+                @if (phase() === 'connecting') {
+                  <button type="button" class="text-xs underline text-brand-text-body dark:text-gray-400 cursor-pointer" (click)="cancelConnect()">Abbrechen</button>
+                }
+              </div>
+              <p class="min-h-[1.25rem] text-sm text-rose-600 dark:text-rose-400" role="alert">{{ menuError() }}</p>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Info bar (below the stage, no layout shift above) -->
+    @if (phase() === 'playing') {
+      <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        @if (hud(); as h) {
+          <button type="button" (click)="copySeed()" title="Seed kopieren" class="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1 font-mono text-brand-text-head dark:text-white hover:border-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-primary">
+            <span class="font-sans text-brand-text-body dark:text-gray-400">Seed</span> {{ h.seed }}
+            <span class="sr-only">(klicken zum Kopieren)</span>
+          </button>
+          <span class="rounded-full bg-slate-100 dark:bg-white/5 px-3 py-1 text-brand-text-head dark:text-white">Stufe: {{ difficultyLabel(h.difficulty) }}</span>
+        }
+        @if (roomCode(); as code) {
+          <button type="button" (click)="copyInvite()" title="Einladungslink kopieren" class="inline-flex items-center gap-1.5 rounded-full border border-slate-300 dark:border-white/15 px-3 py-1 font-mono text-brand-text-head dark:text-white hover:border-brand-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-primary">
+            <span class="font-sans text-brand-text-body dark:text-gray-400">Raum</span> {{ code }}
+            <span class="font-sans text-xs text-brand-primary dark:text-brand-secondary">Link kopieren</span>
+          </button>
+        }
+        <span class="inline-flex items-center gap-1.5 text-brand-text-body dark:text-gray-400" role="status">
+          <span class="w-2 h-2 rounded-full"
+            [class.bg-emerald-500]="connection() === 'online'"
+            [class.bg-amber-400]="connection() === 'connecting' || connection() === 'reconnecting'"
+            [class.bg-rose-500]="connection() === 'offline'"
+            [class.bg-slate-400]="connection() === 'idle'"></span>
+          {{ connectionLabel() }}@if (connection() === 'online' && rtt() !== null) { · {{ rtt() }} ms}
+        </span>
+        <button type="button" (click)="backToMenu()" class="ml-auto text-sm font-semibold text-brand-primary dark:text-brand-secondary hover:underline cursor-pointer">Zurück zum Menü</button>
+      </div>
+      @if (roomCode() && players().length > 0) {
+        <ul class="lg:hidden mt-2 flex flex-wrap gap-2 text-xs" aria-label="Spieler im Raum">
+          @for (p of players(); track p.id) {
+            <li class="rounded-full bg-slate-100 dark:bg-white/5 px-2.5 py-1 text-brand-text-head dark:text-white" [class.font-bold]="p.isMe">
+              {{ p.name }} · {{ p.coins }} Münzen · L{{ p.level + 1 }}
+            </li>
+          }
+        </ul>
+      }
+    }
+
+    <!-- Controls -->
+    <section class="mt-8 grid gap-4 sm:grid-cols-3" aria-labelledby="cc-controls">
+      <h2 id="cc-controls" class="sr-only">Steuerung</h2>
+      <div class="card-neo p-4">
+        <h3 class="text-sm font-bold mb-1">Laufen &amp; Springen</h3>
+        <p class="text-sm text-brand-text-body dark:text-gray-400"><kbd class="font-mono">←</kbd> <kbd class="font-mono">→</kbd> oder <kbd class="font-mono">A</kbd> <kbd class="font-mono">D</kbd> laufen, <kbd class="font-mono">Leertaste</kbd>, <kbd class="font-mono">↑</kbd> oder <kbd class="font-mono">W</kbd> springen (länger halten = höher), <kbd class="font-mono">↓</kbd>/<kbd class="font-mono">S</kbd> durch Plattformen fallen.</p>
+      </div>
+      <div class="card-neo p-4">
+        <h3 class="text-sm font-bold mb-1">Welten &amp; Seeds</h3>
+        <p class="text-sm text-brand-text-body dark:text-gray-400">Lauf durch die rechte Tür ins nächste Level, links geht es zurück. Gleicher Seed = gleiche Welt – teile ihn mit Freunden!</p>
+      </div>
+      <div class="card-neo p-4">
+        <h3 class="text-sm font-bold mb-1">Extras</h3>
+        <p class="text-sm text-brand-text-body dark:text-gray-400"><kbd class="font-mono">Esc</kbd>/<kbd class="font-mono">P</kbd> Pause, <kbd class="font-mono">F3</kbd> Debug-Ansicht. Gamepads und Touch-Steuerung werden unterstützt.</p>
+      </div>
+    </section>
+  </div>
+</section>

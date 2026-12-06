@@ -51,6 +51,9 @@ jobs:
       - name: Test game core (vitest)
         run: npm run test:game
 
+      - name: Test Angular app (vitest)
+        run: npx ng test --watch=false
+
       - name: Build website (Angular SSG + postbuild)
         run: npm run build
 

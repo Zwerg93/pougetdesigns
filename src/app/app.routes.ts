@@ -77,6 +77,16 @@ export const routes: Routes = [
     }
   },
   {
+    path: 'spiel',
+    loadComponent: () => import('./features/game/game-page.component').then(m => m.GamePageComponent),
+    data: {
+      seo: {
+        title: 'Catcrime – das Katzen-Jump-and-Run',
+        description: 'Ein kleines Pixel-Plattformspiel direkt im Browser: Münzen sammeln, Welten entdecken und mit Freunden per Raumcode zusammen spielen.'
+      }
+    }
+  },
+  {
     path: '404',
     loadComponent: () => import('./features/not-found/not-found.component').then(m => m.NotFoundComponent),
     data: {
