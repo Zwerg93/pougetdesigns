@@ -594,8 +594,8 @@
 
             <figure class="space-y-3">
               <div class="overflow-x-auto rounded-lg border border-brand-line dark:border-white/5 shadow-lg bg-[#0E0B1A]">
-                <div (click)="openLightbox('homelab/netzwerk.svg')" class="relative min-w-[720px] md:min-w-0 w-full aspect-[5/3] cursor-zoom-in hover:opacity-95 transition-opacity">
-                  <img ngSrc="homelab/netzwerk.svg" fill priority alt="Abstraktes Netzwerkdiagramm: Router mit Firewall, ein Servernetz mit Proxmox und Diensten, ein getrenntes IoT-Netz und ein Edge-Gerät" class="object-contain">
+                <div (click)="openLightbox('homelab/netzwerk.svg')" class="relative min-w-[720px] md:min-w-0 w-full aspect-[20/13] cursor-zoom-in hover:opacity-95 transition-opacity">
+                  <img ngSrc="homelab/netzwerk.svg" fill priority alt="Abstraktes Netzwerkdiagramm: Internet über Mobilfunk, eine OPNsense-Firewall und dahinter zwei getrennte Netze, Office mit Proxmox-Server und Wohnung mit eigenen Geräten und Sensoren" class="object-contain">
                 </div>
               </div>
               <figcaption class="text-xs text-brand-text-muted dark:text-brand-text-muted-dark">Bewusst abstrakt: keine Adressen, keine Hostnamen. <span class="md:hidden">Seitlich wischen, um alles zu sehen.</span><span class="hidden md:inline">Klicken zum Vergrößern.</span></figcaption>
@@ -617,14 +617,16 @@
                     <li><strong>Virtualisierung mit Proxmox</strong>: Jeder Dienst bekommt seinen eigenen, schlanken LXC-Container. So bleibt alles getrennt, und ein Dienst lässt sich einzeln sichern, verschieben oder neu aufsetzen.</li>
                     <li><strong>Eigenes GitLab mit CI/CD</strong>: Code, Pipelines und ein separater Runner, der nur startet, wenn er gebraucht wird.</li>
                     <li><strong>App-Stacks mit Docker Compose</strong>: API, Web-App, MQTT-Broker und Push-Dienst laufen als Stack mit Healthchecks und Restart-Policies.</li>
-                    <li><strong>Edge-Geräte</strong>: Ein Raspberry Pi dient als LoRaWAN-Gateway für Funk-Sensoren, die ESP32-Sensorknoten sprechen MQTT mit Authentifizierung.</li>
+                    <li><strong>Geräte im Netz</strong>: Ein Raspberry Pi mit ChirpStack dient als LoRaWAN-Gateway für Funk-Sensoren, der PV-Wechselrichter liefert den Solarertrag, und drei ESP32-Sensorknoten im Office und in der Wohnung sprechen MQTT mit Authentifizierung.</li>
                   </ul>
                 </section>
 
                 <section class="space-y-4">
                   <h3 class="text-2xl font-bold text-brand-primary dark:text-white">Sicherheit und Netzwerk</h3>
                   <ul class="list-disc pl-5 space-y-3">
-                    <li><strong>Getrennte Netzsegmente</strong>: Server und Infrastruktur liegen in einem eigenen Netz, IoT-Geräte und Clients in einem anderen. Verbindungen zwischen den Netzen sind nur gezielt freigegeben.</li>
+                    <li><strong>Internet über Mobilfunk</strong>: Der Mobilfunk-Router läuft im Bridge-Modus. Die eigentliche Arbeit macht dahinter eine OPNsense-Firewall.</li>
+                    <li><strong>Zwei getrennte Netze</strong>: Die Firewall verwaltet ein Office-Netz mit Server, Arbeitsrechner und Haustechnik und ein eigenes Netz für die Wohnung. Das Wohnungsnetz läuft per PoE-Strecke vom Büro ins Wohnhaus, mit einem eigenen WLAN-Access-Point für private Geräte und Sensoren. Verbindungen zwischen den Netzen sind nur gezielt freigegeben.</li>
+                    <li><strong>Dienste auf der Firewall</strong>: Ein netzwerkweiter Ad-Blocker, dynamisches DNS und der WireGuard-VPN-Zugang laufen direkt auf der OPNsense.</li>
                     <li><strong>Zugriff von außen nur per VPN</strong>: Fernzugriff läuft ausschließlich über WireGuard. App und Push-Dienst brauchen keine offenen Ports.</li>
                     <li><strong>Reverse Proxy</strong>: nginx steht vor allen Web-Diensten und bündelt TLS und Routing an einer Stelle.</li>
                     <li><strong>Eigene Push-Benachrichtigungen</strong>: Statt Google- oder Apple-Diensten nutze ich einen selbst gehosteten Push-Server. Die Daten bleiben im Haus.</li>
@@ -643,7 +645,7 @@
                 <div>
                   <h3 class="text-xs font-bold uppercase tracking-wider text-brand-text-muted mb-3">Was ich daraus mitnehme</h3>
                   <ul class="space-y-2 text-sm text-brand-text-body dark:text-brand-text-muted-dark">
-                    <li>✓ <strong>Netzwerk</strong>: Segmentierung, Firewall-Regeln und VPN in der Praxis</li>
+                    <li>✓ <strong>Netzwerk</strong>: OPNsense, Segmentierung, Firewall-Regeln und VPN in der Praxis</li>
                     <li>✓ <strong>Self-Hosting</strong>: Dienste sicher betreiben, ohne sie offen ins Internet zu stellen</li>
                     <li>✓ <strong>DevOps</strong>: CI/CD, Container und reproduzierbare Deployments</li>
                     <li>✓ <strong>IoT</strong>: Geräte, Funk und Messdaten zuverlässig ins System bringen</li>

@@ -45,9 +45,9 @@ export class ProjectService {
       slug: 'homelab-netzwerk',
       title: 'Homelab: Meine eigene kleine Infrastruktur',
       category: 'Networking & Self-Hosting',
-      description: 'Proxmox-Virtualisierung, getrennte Netzsegmente, Zugriff nur per VPN, eigenes GitLab mit CI/CD und selbst gehostete Dienste. Hier betreibe ich meine Projekte und teste neue Ansätze, bevor sie zu Kunden gehen.',
+      description: 'OPNsense-Firewall mit getrennten Netzen für Office und Wohnung, Proxmox-Virtualisierung, Zugriff nur per VPN, eigenes GitLab mit CI/CD und selbst gehostete Dienste. Hier betreibe ich meine Projekte und teste neue Ansätze, bevor sie zu Kunden gehen.',
       imageUrl: 'homelab/netzwerk.svg',
-      technologies: ['Proxmox VE', 'LXC', 'WireGuard', 'nginx', 'GitLab CI/CD', 'Docker Compose', 'LoRaWAN']
+      technologies: ['OPNsense', 'Proxmox VE', 'LXC', 'WireGuard', 'nginx', 'GitLab CI/CD', 'Docker Compose', 'LoRaWAN']
     },
     {
       slug: 'diplomarbeit-lademanager',

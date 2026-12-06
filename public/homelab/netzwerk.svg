@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" font-family="Inter, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" font-family="Inter, system-ui, sans-serif">
   <title>Abstrakte Darstellung des Homelab-Netzwerks</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
@@ -11,119 +11,131 @@
     <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10z" fill="#9B86CD"/>
     </marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#F5A524"/>
+    </marker>
     <style>
       .zone{fill:#FFFFFF;fill-opacity:.035;stroke:#9B86CD;stroke-opacity:.45;stroke-width:1.5;stroke-dasharray:6 6}
       .zl{fill:#B4A2DF;font-size:13px;font-weight:700;letter-spacing:.12em}
       .box{fill:#231C3B;stroke:#9B86CD;stroke-opacity:.55;stroke-width:1.2}
       .boxh{fill:#7059A0;stroke:#B4A2DF;stroke-width:1.2}
+      .chip{fill:#2E2550;stroke:#9B86CD;stroke-opacity:.4;stroke-width:1}
       .t{fill:#FFFFFF;font-size:15px;font-weight:600}
+      .tc{fill:#FFFFFF;font-size:13px;font-weight:600}
       .s{fill:#A1A1AA;font-size:12px}
+      .sh{fill:#E4E4E7;font-size:12px}
       .ln{stroke:#9B86CD;stroke-width:1.6;fill:none;opacity:.75}
+      .mq{stroke:#B4A2DF;stroke-width:1.4;fill:none;opacity:.7;stroke-dasharray:3 5}
       .vpn{stroke:#F5A524;stroke-width:2;fill:none;stroke-dasharray:8 6}
       .vt{fill:#F5A524;font-size:12px;font-weight:700;letter-spacing:.08em}
+      .lt{fill:#B4A2DF;font-size:12px;font-weight:700;letter-spacing:.08em}
     </style>
   </defs>
-  <rect width="1200" height="720" fill="url(#bg)"/>
-  <rect width="1200" height="720" fill="url(#dots)"/>
+  <rect width="1200" height="780" fill="url(#bg)"/>
+  <rect width="1200" height="780" fill="url(#dots)"/>
 
-  <!-- Außen -->
-  <rect x="40" y="40" width="230" height="250" rx="14" class="zone"/>
-  <text x="62" y="70" class="zl">UNTERWEGS</text>
-  <rect x="62" y="92" width="186" height="64" rx="10" class="box"/>
-  <text x="80" y="120" class="t">Smartphone</text>
-  <text x="80" y="140" class="s">App &amp; Push</text>
-  <rect x="62" y="172" width="186" height="64" rx="10" class="box"/>
-  <text x="80" y="200" class="t">Laptop</text>
-  <text x="80" y="220" class="s">Entwicklung &amp; Admin</text>
+  <!-- Obere Kette: Internet -> Modem -> Firewall -->
+  <rect x="40" y="48" width="200" height="88" rx="12" class="box"/>
+  <text x="60" y="84" class="t">Internet</text>
+  <text x="60" y="106" class="s">über Mobilfunk</text>
 
-  <!-- Gateway -->
-  <rect x="40" y="340" width="230" height="130" rx="14" class="boxh"/>
-  <text x="62" y="376" class="t">Router &amp; Firewall</text>
-  <text x="62" y="398" class="s" fill="#E4E4E7" style="fill:#E4E4E7">Segmentierung, gezielte</text>
-  <text x="62" y="416" class="s" style="fill:#E4E4E7">Freigaben zwischen Netzen</text>
-  <text x="62" y="446" class="s" style="fill:#E4E4E7">Fernzugriff nur per VPN</text>
+  <rect x="290" y="48" width="220" height="88" rx="12" class="box"/>
+  <text x="310" y="84" class="t">Mobilfunk-Router</text>
+  <text x="310" y="106" class="s">im Bridge-Modus</text>
 
-  <path d="M155 236 C155 290 155 300 155 336" class="vpn" marker-end="url(#arr)"/>
-  <text x="168" y="300" class="vt">VPN</text>
+  <rect x="560" y="36" width="340" height="112" rx="12" class="boxh"/>
+  <text x="582" y="68" class="t">OPNsense-Firewall</text>
+  <text x="582" y="92" class="sh">trennt und verwaltet beide Netze</text>
+  <text x="582" y="114" class="sh">Ad-Blocker · DynDNS · WireGuard-VPN</text>
+  <text x="582" y="134" class="sh">Freigaben nur gezielt zwischen den Netzen</text>
 
-  <!-- Server-Netz -->
-  <rect x="320" y="40" width="840" height="410" rx="14" class="zone"/>
-  <text x="344" y="70" class="zl">SERVER- &amp; INFRASTRUKTUR-NETZ</text>
+  <rect x="960" y="48" width="200" height="88" rx="12" class="box"/>
+  <text x="980" y="84" class="t">Unterwegs</text>
+  <text x="980" y="106" class="s">Smartphone &amp; Laptop</text>
 
-  <rect x="344" y="92" width="792" height="338" rx="12" fill="#FFFFFF" fill-opacity=".03" stroke="#FFFFFF" stroke-opacity=".12"/>
-  <text x="366" y="122" class="t">Proxmox VE · Hypervisor</text>
-  <text x="366" y="142" class="s">ein leichter LXC-Container pro Dienst</text>
+  <path d="M240 92 L286 92" class="ln" marker-end="url(#arr)"/>
+  <path d="M510 92 L556 92" class="ln" marker-end="url(#arr)"/>
+  <path d="M960 92 L904 92" class="vpn" marker-end="url(#arrO)"/>
+  <text x="914" y="80" class="vt">VPN</text>
 
-  <rect x="366" y="164" width="232" height="72" rx="10" class="boxh"/>
-  <text x="384" y="194" class="t">Reverse Proxy</text>
-  <text x="384" y="214" class="s" style="fill:#E4E4E7">nginx vor allen Web-Diensten</text>
+  <!-- Office-Netz -->
+  <rect x="40" y="220" width="740" height="520" rx="14" class="zone"/>
+  <text x="62" y="250" class="zl">OFFICE-NETZ</text>
 
-  <rect x="622" y="164" width="232" height="72" rx="10" class="box"/>
-  <text x="640" y="194" class="t">GitLab</text>
-  <text x="640" y="214" class="s">Repositories &amp; Pipelines</text>
+  <rect x="62" y="270" width="456" height="300" rx="12" fill="#FFFFFF" fill-opacity=".03" stroke="#FFFFFF" stroke-opacity=".12"/>
+  <text x="82" y="300" class="t">Proxmox VE · Hypervisor</text>
+  <text x="82" y="320" class="s">ein leichter LXC-Container pro Dienst</text>
 
-  <rect x="878" y="164" width="236" height="72" rx="10" class="box"/>
-  <text x="896" y="194" class="t">CI/CD-Runner</text>
-  <text x="896" y="214" class="s">startet bei Bedarf</text>
+  <rect x="82" y="338" width="200" height="56" rx="9" class="boxh"/>
+  <text x="98" y="362" class="tc">Reverse Proxy</text>
+  <text x="98" y="380" class="sh">nginx vor den Web-Diensten</text>
+  <rect x="298" y="338" width="200" height="56" rx="9" class="chip"/>
+  <text x="314" y="362" class="tc">GitLab + CI/CD-Runner</text>
+  <text x="314" y="380" class="s">Runner startet bei Bedarf</text>
 
-  <rect x="366" y="258" width="232" height="150" rx="10" class="box"/>
-  <text x="384" y="288" class="t">App-Stack</text>
-  <text x="384" y="308" class="s">Docker Compose</text>
-  <text x="384" y="336" class="s">· API &amp; WebSocket</text>
-  <text x="384" y="356" class="s">· Web-App</text>
-  <text x="384" y="376" class="s">· MQTT-Broker</text>
-  <text x="384" y="396" class="s">· Healthchecks</text>
+  <rect x="82" y="406" width="200" height="144" rx="9" class="chip"/>
+  <text x="98" y="430" class="tc">App-Stack</text>
+  <text x="98" y="448" class="s">Docker Compose</text>
+  <text x="98" y="474" class="s">· API &amp; WebSocket</text>
+  <text x="98" y="494" class="s">· Web-App</text>
+  <text x="98" y="514" class="s">· MQTT-Broker</text>
+  <text x="98" y="534" class="s">· Healthchecks</text>
+  <rect x="298" y="406" width="200" height="66" rx="9" class="chip"/>
+  <text x="314" y="432" class="tc">Push-Dienst</text>
+  <text x="314" y="452" class="s">selbst gehostet</text>
+  <rect x="298" y="484" width="200" height="66" rx="9" class="chip"/>
+  <text x="314" y="510" class="tc">Zeitreihen-DB</text>
+  <text x="314" y="530" class="s">Messwerte &amp; Verläufe</text>
 
-  <rect x="622" y="258" width="232" height="72" rx="10" class="box"/>
-  <text x="640" y="288" class="t">Push-Dienst</text>
-  <text x="640" y="308" class="s">selbst gehostet, kein Cloud-Push</text>
+  <rect x="542" y="270" width="216" height="70" rx="10" class="box"/>
+  <text x="560" y="298" class="t">WLAN-Access-Point</text>
+  <text x="560" y="320" class="s">Office</text>
+  <rect x="542" y="356" width="216" height="70" rx="10" class="box"/>
+  <text x="560" y="384" class="t">Arbeitsrechner</text>
+  <text x="560" y="406" class="s">Entwicklung &amp; Admin</text>
+  <rect x="542" y="442" width="216" height="128" rx="10" class="box"/>
+  <text x="560" y="470" class="t">LoRaWAN-Gateway</text>
+  <text x="560" y="492" class="s">ChirpStack auf einem</text>
+  <text x="560" y="510" class="s">Raspberry Pi, empfängt</text>
+  <text x="560" y="528" class="s">Funk-Sensoren</text>
 
-  <rect x="622" y="336" width="232" height="72" rx="10" class="box"/>
-  <text x="640" y="366" class="t">Zeitreihen-DB</text>
-  <text x="640" y="386" class="s">Messwerte &amp; Verläufe</text>
+  <rect x="62" y="600" width="330" height="116" rx="10" class="box"/>
+  <text x="82" y="630" class="t">PV-Wechselrichter</text>
+  <text x="82" y="652" class="s">liefert Solarertrag für die</text>
+  <text x="82" y="670" class="s">Heizungssteuerung</text>
+  <rect x="414" y="600" width="344" height="116" rx="10" class="box"/>
+  <text x="434" y="630" class="t">Sensorknoten Office</text>
+  <text x="434" y="652" class="s">ESP32 · Klima &amp; Luftgüte</text>
+  <text x="434" y="670" class="s">MQTT mit Authentifizierung</text>
 
-  <rect x="878" y="258" width="236" height="150" rx="10" class="box"/>
-  <text x="896" y="288" class="t">Betrieb</text>
-  <text x="896" y="316" class="s">· Restart-Policies</text>
-  <text x="896" y="336" class="s">· Health-Endpunkte</text>
-  <text x="896" y="356" class="s">· Push-Alarme</text>
-  <text x="896" y="376" class="s">· Backup vor Migrationen</text>
+  <path d="M586 600 C586 585 300 585 262 552" class="mq" marker-end="url(#arr)"/>
+  <path d="M227 600 L227 552" class="ln" marker-end="url(#arr)"/>
+  <text x="430" y="582" class="lt">MQTT</text>
 
-  <path d="M599 330 L620 297" class="ln" marker-end="url(#arr)"/>
-  <path d="M599 360 L620 372" class="ln" marker-end="url(#arr)"/>
-  <path d="M482 236 L482 256" class="ln" marker-end="url(#arr)"/>
-  <path d="M854 200 L876 200" class="ln" marker-end="url(#arr)"/>
+  <!-- Wohnung-Netz -->
+  <rect x="830" y="220" width="330" height="520" rx="14" class="zone"/>
+  <text x="852" y="250" class="zl">WOHNUNG-NETZ</text>
 
-  <!-- Verbindung Router -> Server -->
-  <path d="M270 380 C300 380 300 200 364 200" class="ln" marker-end="url(#arr)"/>
+  <rect x="852" y="270" width="286" height="80" rx="10" class="box"/>
+  <text x="870" y="300" class="t">WLAN-Access-Point</text>
+  <text x="870" y="322" class="s">Wohnung, per PoE versorgt</text>
+  <rect x="852" y="370" width="286" height="80" rx="10" class="box"/>
+  <text x="870" y="400" class="t">Private Geräte</text>
+  <text x="870" y="422" class="s">getrennt vom Office</text>
+  <rect x="852" y="470" width="286" height="100" rx="10" class="box"/>
+  <text x="870" y="500" class="t">2 Sensorknoten</text>
+  <text x="870" y="522" class="s">ESP32 · Klima &amp; Luftgüte</text>
+  <text x="870" y="540" class="s">MQTT mit Authentifizierung</text>
 
-  <!-- IoT-Netz -->
-  <rect x="320" y="490" width="560" height="190" rx="14" class="zone"/>
-  <text x="344" y="520" class="zl">IOT- &amp; WLAN-NETZ</text>
-  <rect x="344" y="540" width="160" height="116" rx="10" class="box"/>
-  <text x="362" y="570" class="t">Sensorknoten</text>
-  <text x="362" y="592" class="s">ESP32 · Klima &amp;</text>
-  <text x="362" y="610" class="s">Luftgüte · OTA</text>
-  <rect x="520" y="540" width="160" height="116" rx="10" class="box"/>
-  <text x="538" y="570" class="t">Aktoren</text>
-  <text x="538" y="592" class="s">Heizrelais mit</text>
-  <text x="538" y="610" class="s">Hardware-Failsafe</text>
-  <rect x="696" y="540" width="160" height="116" rx="10" class="box"/>
-  <text x="714" y="570" class="t">Clients</text>
-  <text x="714" y="592" class="s">Geräte im Haushalt</text>
+  <rect x="852" y="600" width="286" height="116" rx="10" fill="none" stroke="#FFFFFF" stroke-opacity=".12"/>
+  <text x="870" y="632" class="sh">Eigenes Netzsegment.</text>
+  <text x="870" y="654" class="s">Verbindungen ins Office-Netz</text>
+  <text x="870" y="672" class="s">sind nur gezielt freigegeben,</text>
+  <text x="870" y="690" class="s">etwa MQTT zum Broker.</text>
 
-  <!-- Edge -->
-  <rect x="920" y="490" width="240" height="190" rx="14" class="zone"/>
-  <text x="944" y="520" class="zl">EDGE</text>
-  <rect x="944" y="540" width="192" height="116" rx="10" class="box"/>
-  <text x="962" y="570" class="t">Raspberry Pi</text>
-  <text x="962" y="592" class="s">LoRaWAN-Gateway</text>
-  <text x="962" y="610" class="s">für Funk-Sensoren</text>
+  <!-- Firewall zu den Netzen -->
+  <path d="M640 148 L640 190 L410 190 L410 216" class="ln" marker-end="url(#arr)"/>
+  <path d="M820 148 L820 190 L995 190 L995 216" class="ln" marker-end="url(#arr)"/>
+  <text x="836" y="182" class="lt">PoE-Strecke ins Wohnhaus</text>
 
-  <!-- IoT -> Broker -->
-  <path d="M424 540 L424 470 L440 410" class="ln" marker-end="url(#arr)"/>
-  <text x="436" y="488" class="vt" style="fill:#B4A2DF">MQTT + Auth</text>
-  <path d="M600 540 L600 470 L560 410" class="ln" marker-end="url(#arr)"/>
-  <path d="M1040 540 L1040 470 L600 440 L560 410" class="ln" opacity=".5"/>
-  <path d="M270 440 C295 440 295 600 342 600" class="ln" marker-end="url(#arr)"/>
 </svg>
