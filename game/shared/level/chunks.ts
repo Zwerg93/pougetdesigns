@@ -51,6 +51,10 @@ export interface ChunkDef {
   hardOnly?: boolean;
   /** Never chosen freely: only where the room plan pins it (ladders, hatches, shafts). */
   pinOnly?: boolean;
+  /** Only used in levels of these themes (weight 0 elsewhere). */
+  themes?: readonly string[];
+  /** Id of the chunk this one is the mirror image of (generated, see MIRRORED). */
+  mirrorOf?: string;
 }
 
 export interface Chunk extends ChunkDef {
@@ -160,7 +164,51 @@ export const CHUNK_DEFS: readonly ChunkDef[] = [
   { id: 'wallT2', band: T, weight: 1, tag: 'rock', rows: ['####', '.##.', '.##.', '.##.'], pinOnly: true },
   { id: 'wallM', band: M, weight: 1, tag: 'rock', rows: ['.##.', '.##.', '.##.', '.##.'], pinOnly: true },
   { id: 'wallB', band: B, weight: 1, tag: 'rock', rows: ['.##.', '.##.', '####', '####'], pinOnly: true },
+
+  // ---------------------------------------------------------------- small secret corners (coin tucked under a ceiling)
+  { id: 'secretL', band: T, weight: 0.25, tag: 'treasure', rows: ['####', '.$##', '..##', '....'] },
+
+  // ---------------------------------------------------------------- theme rooms (only in levels of that theme)
+  // Garten (meadow): vegetable beds, garden steps, a hedge block to hop onto
+  { id: 'gardenBeds', band: B, weight: 0.7, tag: 'step', rows: ['....', '.#.#', '.#.#', '####'], themes: ['meadow'] },
+  { id: 'gardenSteps', band: B, weight: 0.6, tag: 'step', rows: ['....', '...#', '..##', '####'], themes: ['meadow'] },
+  { id: 'hedge', band: M, weight: 0.6, tag: 'platform', rows: ['....', '.##.', '....', '....'], themes: ['meadow'] },
+  // Kristallhöhle (cave): stalactites, a pocket in the wall, crystal spires on raised ground
+  { id: 'stalactites', band: T, weight: 0.8, tag: 'ceiling', rows: ['####', '.##.', '..#.', '....'], themes: ['cave'] },
+  { id: 'cavePocket', band: B, weight: 0.5, tag: 'treasure', rows: ['....', '#...', '#$..', '####'], themes: ['cave'] },
+  { id: 'crystalSpire', band: M, weight: 0.5, tag: 'hill', rows: ['....', '..#.', '..#.', '####'], themes: ['cave'] },
+  // Schneegipfel (snow): snow drifts, a summit bump, an ice bridge between platforms
+  { id: 'snowDrift', band: M, weight: 0.6, tag: 'platform', rows: ['....', '.==.', '....', '..##'], themes: ['snow'] },
+  { id: 'summit', band: B, weight: 0.6, tag: 'hill', rows: ['....', '.##.', '####', '####'], themes: ['snow'] },
+  { id: 'iceBridge', band: M, weight: 0.6, tag: 'platform', rows: ['....', '....', '....', '=..='], themes: ['snow'] },
+  // Nachtstadt (night): attic slopes (Dachboden), chimneys and pitched roofs
+  { id: 'attic', band: T, weight: 0.7, tag: 'ceiling', rows: ['####', '###.', '##..', '....'], themes: ['night'] },
+  { id: 'chimney', band: M, weight: 0.6, tag: 'hill', rows: ['....', '.#..', '.#..', '####'], themes: ['night'] },
+  { id: 'roof', band: B, weight: 0.6, tag: 'step', rows: ['....', '##..', '###.', '####'], themes: ['night'] },
 ];
+
+/** Mirror image of a chunk definition (left <-> right). */
+function mirrorDef(def: ChunkDef): ChunkDef {
+  return { ...def, id: `${def.id}~`, mirrorOf: def.id, rows: def.rows.map((r) => [...r].reverse().join('')) };
+}
+
+/**
+ * Generated mirror variants: every freely placeable chunk whose mirror image is not already in the
+ * library gets one ("<id>~"), so slopes, pockets and theme rooms appear facing both ways.
+ */
+export const MIRRORED: readonly ChunkDef[] = (() => {
+  const key = (d: ChunkDef): string => `${d.band}:${d.themes?.join(',') ?? '*'}:${d.rows.join('/')}`;
+  const seen = new Set(CHUNK_DEFS.map(key));
+  const out: ChunkDef[] = [];
+  for (const def of CHUNK_DEFS) {
+    if (def.pinOnly) continue;
+    const m = mirrorDef(def);
+    if (seen.has(key(m))) continue;
+    seen.add(key(m));
+    out.push(m);
+  }
+  return out;
+})();
 
 /** Characters that count as air in sockets. */
 const AIRISH = /[$]/g;
@@ -182,7 +230,7 @@ function toChunk(def: ChunkDef): Chunk {
   };
 }
 
-export const CHUNKS: readonly Chunk[] = CHUNK_DEFS.map(toChunk);
+export const CHUNKS: readonly Chunk[] = [...CHUNK_DEFS, ...MIRRORED].map(toChunk);
 
 export function chunkIndex(id: string): number {
   const i = CHUNKS.findIndex((c) => c.id === id);

@@ -7,13 +7,14 @@ import {
   enemyPose,
   EnemySpawn,
   enemySpeedFactor,
+  enemyTarget,
   levelEnemies,
   stompBounce,
   STOMP_BOUNCE,
 } from './enemies';
 import { generateLevel } from './level/generate';
 import { createPlayer, PHYSICS } from './physics';
-import { Collision, Difficulty, DIFFICULTIES, LevelData, PLAYER_HEIGHT, TILE_SIZE } from './types';
+import { Collision, Difficulty, DIFFICULTIES, LEVEL_ROWS, LevelData, PLAYER_HEIGHT, TILE_SIZE } from './types';
 
 const THEMES = ['meadow', 'cave', 'snow', 'night'];
 const T = TILE_SIZE;
@@ -93,6 +94,60 @@ describe('enemies: placement', () => {
       }
     }
   });
+
+  it('fair placement: no enemies in rest zones, on drop/hatch landings, below pots or next to hazards', () => {
+    for (const d of DIFFICULTIES) {
+      for (let s = 0; s < 10; s++) {
+        for (let i = 2; i <= 10; i++) {
+          const level = generateLevel(`FAIR-E-${s}`, i, THEMES, d);
+          const ctx = `${level.seed}#${i}/${d}`;
+          const rooms = level.rooms!;
+          const pots = (level.traps ?? []).filter((t) => t.kind === 'pot');
+          for (const e of levelEnemies(level)) {
+            const { x0, x1 } = patrolTiles(e);
+            for (const r of rooms) {
+              if (r.intensity === 0) expect(x1 < r.x0 || x0 >= r.x1, `${ctx} ${e.id} in a rest zone`).toBe(true);
+            }
+            if (ENEMY_DEFS[e.kind].flier) continue;
+            const row = Math.floor(e.y / T);
+            const floorTop = Math.floor(row / LEVEL_ROWS) * LEVEL_ROWS;
+            for (let x = x0; x <= x1; x++) {
+              expect(at(level, x - 1, row) === Collision.Hazard || at(level, x + 1, row) === Collision.Hazard, `${ctx} ${e.id} next to a hazard`).toBe(false);
+              expect(pots.some((p) => p.tx === x && p.ty < row && p.ty >= floorTop), `${ctx} ${e.id} below a pot`).toBe(false);
+              if (floorTop > 0) {
+                // the column above is closed before the floor above: nobody drops onto this enemy
+                let y = row - 1;
+                while (y >= 0 && (at(level, x, y) === Collision.Air || at(level, x, y) === Collision.Platform)) y--;
+                expect(y >= floorTop, `${ctx} ${e.id} on a landing below a shaft at x=${x}`).toBe(true);
+              }
+            }
+          }
+        }
+      }
+    }
+  }, 120_000);
+
+  it('placement hits its target almost always (fragmented hard terrain included)', () => {
+    for (const [d, maxMissing] of [
+      ['easy', 0.03],
+      ['normal', 0.04],
+      ['hard', 0.08],
+    ] as const) {
+      let want = 0;
+      let got = 0;
+      for (let s = 0; s < 15; s++) {
+        for (let i = 0; i < 10; i++) {
+          const level = generateLevel(`RATE-${s}`, i, THEMES, d);
+          const target = enemyTarget(level);
+          const n = levelEnemies(level).length;
+          expect(n, `${level.seed}#${i}/${d}`).toBeLessThanOrEqual(target);
+          want += target;
+          got += n;
+        }
+      }
+      expect((want - got) / want, d).toBeLessThanOrEqual(maxMissing);
+    }
+  }, 120_000);
 
   it('easy never uses the fast kinds', () => {
     for (let s = 0; s < 10; s++) {

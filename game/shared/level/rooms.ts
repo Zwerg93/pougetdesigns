@@ -49,6 +49,28 @@ export interface RoomPlan {
   pins: (string[] | undefined)[];
   /** Per WFC cell: 'path' (main path runs through this floor of the room) or 'side'. */
   roles: ('path' | 'side')[];
+  /** Per room: 0 = rest zone (no deadly traps, no enemies), 1 = normal, 2 = dense (see roomIntensity). */
+  intensity: number[];
+}
+
+/**
+ * Tension curve over the rooms of a level: the first room is always a rest zone (arriving players are
+ * never greeted by traps), a dense room is always followed by a rest zone, the last room is at most
+ * normal (no trap right in front of the exit). Dense rooms get likelier with the level index and the
+ * difficulty; the first two levels have none.
+ */
+export function roomIntensity(rooms: number, index: number, difficulty: Difficulty, rng: Rng): number[] {
+  const s = steps(index, 8);
+  const pDense = index <= 1 ? 0 : difficulty === 'easy' ? 0.1 : difficulty === 'hard' ? 0.3 + 0.05 * s : 0.15 + 0.035 * s;
+  const pCalm = difficulty === 'easy' ? 0.35 : difficulty === 'hard' ? 0.1 : 0.2;
+  const out: number[] = [];
+  for (let r = 0; r < rooms; r++) {
+    const roll = rng.next();
+    if (r === 0 || out[r - 1] === 2) out.push(0);
+    else out.push(roll < pDense ? 2 : roll < pDense + pCalm ? 0 : 1);
+  }
+  if (rooms > 1) out[rooms - 1] = Math.min(out[rooms - 1], 1);
+  return out;
 }
 
 function steps(index: number, cap: number): number {
@@ -268,5 +290,6 @@ export function planRooms(chunkColumns: number, floors: number, index: number, d
     }
   }
 
-  return { floors, chunkColumns, rooms, doorFloorLeft, doorFloorRight, path, links, walls, pins, roles };
+  const intensity = roomIntensity(R, index, difficulty, rng);
+  return { floors, chunkColumns, rooms, doorFloorLeft, doorFloorRight, path, links, walls, pins, roles, intensity };
 }
