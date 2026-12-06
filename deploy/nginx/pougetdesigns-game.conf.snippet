@@ -1,0 +1,35 @@
+    # BEGIN catcrime-game-ws (managed by deploy/nginx/apply-game-location.sh)
+    # WebSocket endpoint of the Catcrime game server (docker container catcrime-game,
+    # published only on 127.0.0.1:8090). `^~` stops the regex locations (\.js$, \.html$ …)
+    # from ever matching. No add_header here on purpose: any add_header inside a location
+    # drops the server-level security headers (HSTS, CSP …) for that location.
+    location ^~ /game-ws {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Long-lived connections; the server pings, so idle sockets stay open up to 1h.
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+        proxy_connect_timeout 5s;
+
+        # Never buffer or cache anything on this path.
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+
+        access_log off;
+    }
+
+    # Recommended (not enabled by this snippet, decide separately): stop /404.html from being
+    # served directly with status 200 – it is only meant as the error_page target.
+    #   location = /404.html { internal; }
+    # END catcrime-game-ws

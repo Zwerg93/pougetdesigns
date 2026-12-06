@@ -1,43 +1,232 @@
-name: Deploy Website to VM
+# CI/CD for pougetdesigns.com + Catcrime game server.
+#
+#   every push / pull request:  test  (website tests + build, game-server typecheck/tests/bundle)
+#   push to main / manual run:  test -> deploy (environment "production")
+#                               game server first (health-checked, auto-rollback), then website.
+#
+# Details, one-time server setup and rollback: deploy/README.md
+name: CI/CD
 
 on:
   push:
-    branches:
-      - main
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch (push and PR runs kept apart so they don't cancel each other).
+  # Never cancel a run on main: it might be in the middle of a deployment.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  NODE_VERSION: '24'
+  IS_DEPLOY: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
 
 jobs:
-  build-and-deploy:
-    name: Build & Deploy
+  test:
+    name: Test & build
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            game-server/package-lock.json
 
-      - name: Install Dependencies
+      # ---------- website + shared game core ----------
+      - name: Install website dependencies
         run: npm ci
 
-      - name: Build Application (SSG)
+      - name: Test game core (vitest)
+        run: npm run test:game
+
+      - name: Build website (Angular SSG + postbuild)
         run: npm run build
 
-      - name: Setup SSH Directory & Key
-        uses: shimataro/ssh-key-action@v2
+      - name: Check website output
+        run: |
+          for f in index.html 404.html; do
+            test -s "dist/pouget-designs/browser/$f" || { echo "::error::missing dist/pouget-designs/browser/$f"; exit 1; }
+          done
+
+      # ---------- game server ----------
+      - name: Install game-server dependencies
+        working-directory: game-server
+        run: npm ci
+
+      - name: Typecheck game server
+        working-directory: game-server
+        run: npm run typecheck
+
+      - name: Test game server
+        working-directory: game-server
+        run: npm test
+
+      - name: Bundle game server
+        working-directory: game-server
+        run: npm run build
+
+      - name: Smoke-test bundle (standalone, without node_modules)
+        run: |
+          # Production only mounts server.mjs into node:24-alpine, so the bundle has to
+          # start from an empty directory and answer /health.
+          tmp="$(mktemp -d)"
+          cp game-server/dist/server.mjs "$tmp/"
+          cd "$tmp"
+          HOST=127.0.0.1 PORT=18090 NODE_ENV=production node server.mjs > server.log 2>&1 &
+          pid=$!
+          ok=false
+          for _ in $(seq 1 20); do
+            if body="$(curl -fsS --max-time 2 http://127.0.0.1:18090/health)"; then
+              echo "health: $body"; ok=true; break
+            fi
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 0.5
+          done
+          kill "$pid" 2>/dev/null || true
+          cat server.log
+          [ "$ok" = true ] || { echo "::error::game-server bundle did not become healthy"; exit 1; }
+
+      # ---------- hand over to deploy (main only) ----------
+      - name: Upload website artifact
+        if: env.IS_DEPLOY == 'true'
+        uses: actions/upload-artifact@v7
         with:
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          known_hosts: 'unnecessary-since-we-keyscan'
-          if_key_exists: replace
+          name: website
+          path: dist/pouget-designs/browser/
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Scan SSH Host Keys
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -H ${{ secrets.HOST }} >> ~/.ssh/known_hosts
+      - name: Upload game-server artifact
+        if: env.IS_DEPLOY == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: game-server
+          path: game-server/dist/server.mjs
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Sync Files to VM via Rsync
+  deploy:
+    name: Deploy to VM
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://pougetdesigns.com
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    env:
+      RELEASES_DIR: /var/www/pougetdesigns-releases
+      WEB_ROOT: /var/www/pougetdesigns
+    steps:
+      - name: Checkout deploy scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: deploy
+          persist-credentials: false
+
+      - name: Download website artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: website
+          path: artifacts/website
+
+      - name: Download game-server artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: game-server
+          path: artifacts/game-server
+
+      - name: Verify artifacts
         run: |
-          rsync -avz --delete dist/pouget-designs/browser/ ${{ secrets.USERNAME }}@${{ secrets.HOST }}:/var/www/pougetdesigns/
+          test -s artifacts/website/index.html
+          test -s artifacts/website/404.html
+          test -s artifacts/game-server/server.mjs
+          ls -la artifacts/game-server
+
+      - name: Configure SSH
+        env:
+          HOST: ${{ secrets.HOST }}
+          USERNAME: ${{ secrets.USERNAME }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$KNOWN_HOSTS" ]; then
+            echo "Using pinned host keys from secret KNOWN_HOSTS"
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::Secret KNOWN_HOSTS not set – trusting ssh-keyscan (TOFU). See deploy/README.md."
+            ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$HOST" > ~/.ssh/known_hosts
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vm
+            HostName $HOST
+            User $USERNAME
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            ConnectTimeout 15
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+          EOF
+          ssh vm true
+
+      # Game server first: if it fails, the job stops here and the old website (which matches
+      # the old / rolled-back server protocol) stays live. The new client never talks to a broken
+      # or outdated backend; single-player works without the server anyway.
+      - name: Deploy game server
+        run: |
+          ssh vm 'mkdir -p ~/catcrime/incoming'
+          rsync -z --chmod=F644 \
+            artifacts/game-server/server.mjs deploy/game-server/compose.yml \
+            vm:catcrime/incoming/
+          ssh vm 'bash -s' < deploy/remote/deploy-game-server.sh
+
+      - name: Deploy website
+        run: |
+          # shellcheck disable=SC2029 # expanding locally is intended
+          remote() { ssh vm "WEB_ROOT=$WEB_ROOT RELEASES_DIR=$RELEASES_DIR bash -s -- $*" < deploy/remote/deploy-website.sh; }
+          rsync_opts=(-rlz --checksum --delete '--chmod=D755,F644' --stats)
+          mode="$(remote mode)"
+          echo "Website layout on VM: $mode"
+          if [ "$mode" = release ]; then
+            release="$GITHUB_SHA"
+            link_dest="$(remote prepare "$release")"
+            if [ -n "$link_dest" ]; then rsync_opts+=("--link-dest=$link_dest"); fi
+            rsync "${rsync_opts[@]}" artifacts/website/ "vm:$RELEASES_DIR/$release/"
+            remote activate "$release"
+            remote list
+          else
+            echo "::notice::Legacy layout (plain directory) – syncing in place. See deploy/README.md for atomic releases."
+            rsync "${rsync_opts[@]}" --delay-updates artifacts/website/ "vm:$WEB_ROOT/"
+          fi
+
+      - name: Smoke test
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors https://pougetdesigns.com/)"
+          echo "https://pougetdesigns.com/ -> $code"
+          [ "$code" = 200 ] || { echo "::error::https://pougetdesigns.com/ returned $code"; exit 1; }
+          ssh vm 'curl -fsS --max-time 3 http://127.0.0.1:8090/health'
+
+      - name: Clean up SSH material
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key ~/.ssh/config

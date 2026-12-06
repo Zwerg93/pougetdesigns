@@ -1,0 +1,490 @@
+{
+  "version": 1,
+  "items": "/game/items.png",
+  "themes": [
+    {
+      "id": "meadow",
+      "name": "Wiese",
+      "tileset": "/game/themes/meadow.png",
+      "background": "/game/themes/meadow-bg.png",
+      "skyTop": "#7ec8f0",
+      "skyBottom": "#dff3fb"
+    },
+    {
+      "id": "cave",
+      "name": "Kristallhöhle",
+      "tileset": "/game/themes/cave.png",
+      "background": "/game/themes/cave-bg.png",
+      "skyTop": "#0e0a1a",
+      "skyBottom": "#2a1f44"
+    },
+    {
+      "id": "snow",
+      "name": "Schneegipfel",
+      "tileset": "/game/themes/snow.png",
+      "background": "/game/themes/snow-bg.png",
+      "skyTop": "#8fb4dc",
+      "skyBottom": "#eaf3fb"
+    },
+    {
+      "id": "night",
+      "name": "Nachtstadt",
+      "tileset": "/game/themes/night.png",
+      "background": "/game/themes/night-bg.png",
+      "skyTop": "#090c26",
+      "skyBottom": "#3a2c62"
+    }
+  ],
+  "characters": [
+    {
+      "id": "cat01",
+      "name": "Mokka",
+      "sheet": "/game/characters/cat01.png",
+      "frameWidth": 40,
+      "frameHeight": 40,
+      "columns": 8,
+      "offsetX": -10,
+      "offsetY": -19,
+      "animations": {
+        "idle-right": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "idle-left": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "run-right": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 12
+        },
+        "run-left": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 12
+        },
+        "jump-right": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 12
+        },
+        "jump-left": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 12
+        },
+        "fall-right": {
+          "frames": [
+            32,
+            33,
+            34
+          ],
+          "fps": 10
+        },
+        "fall-left": {
+          "frames": [
+            36,
+            37,
+            38
+          ],
+          "fps": 10
+        }
+      }
+    },
+    {
+      "id": "cat02",
+      "name": "Pfeffer",
+      "sheet": "/game/characters/cat02.png",
+      "frameWidth": 40,
+      "frameHeight": 40,
+      "columns": 8,
+      "offsetX": -10,
+      "offsetY": -19,
+      "animations": {
+        "idle-right": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "idle-left": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "run-right": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 12
+        },
+        "run-left": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 12
+        },
+        "jump-right": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 12
+        },
+        "jump-left": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 12
+        },
+        "fall-right": {
+          "frames": [
+            32,
+            33,
+            34
+          ],
+          "fps": 10
+        },
+        "fall-left": {
+          "frames": [
+            36,
+            37,
+            38
+          ],
+          "fps": 10
+        }
+      }
+    },
+    {
+      "id": "cat03",
+      "name": "Tiger",
+      "sheet": "/game/characters/cat03.png",
+      "frameWidth": 40,
+      "frameHeight": 40,
+      "columns": 8,
+      "offsetX": -10,
+      "offsetY": -19,
+      "animations": {
+        "idle-right": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "idle-left": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "run-right": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 12
+        },
+        "run-left": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 12
+        },
+        "jump-right": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 12
+        },
+        "jump-left": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 12
+        },
+        "fall-right": {
+          "frames": [
+            32,
+            33,
+            34
+          ],
+          "fps": 10
+        },
+        "fall-left": {
+          "frames": [
+            36,
+            37,
+            38
+          ],
+          "fps": 10
+        }
+      }
+    },
+    {
+      "id": "cat04",
+      "name": "Wolke",
+      "sheet": "/game/characters/cat04.png",
+      "frameWidth": 40,
+      "frameHeight": 40,
+      "columns": 8,
+      "offsetX": -10,
+      "offsetY": -19,
+      "animations": {
+        "idle-right": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "idle-left": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "run-right": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 12
+        },
+        "run-left": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 12
+        },
+        "jump-right": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 12
+        },
+        "jump-left": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 12
+        },
+        "fall-right": {
+          "frames": [
+            32,
+            33,
+            34
+          ],
+          "fps": 10
+        },
+        "fall-left": {
+          "frames": [
+            36,
+            37,
+            38
+          ],
+          "fps": 10
+        }
+      }
+    },
+    {
+      "id": "cat05",
+      "name": "Schatten",
+      "sheet": "/game/characters/cat05.png",
+      "frameWidth": 40,
+      "frameHeight": 40,
+      "columns": 8,
+      "offsetX": -10,
+      "offsetY": -19,
+      "animations": {
+        "idle-right": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "fps": 8
+        },
+        "idle-left": {
+          "frames": [
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "fps": 8
+        },
+        "run-right": {
+          "frames": [
+            16,
+            17,
+            18,
+            19
+          ],
+          "fps": 12
+        },
+        "run-left": {
+          "frames": [
+            20,
+            21,
+            22,
+            23
+          ],
+          "fps": 12
+        },
+        "jump-right": {
+          "frames": [
+            24,
+            25,
+            26,
+            27
+          ],
+          "fps": 12
+        },
+        "jump-left": {
+          "frames": [
+            28,
+            29,
+            30,
+            31
+          ],
+          "fps": 12
+        },
+        "fall-right": {
+          "frames": [
+            32,
+            33,
+            34
+          ],
+          "fps": 10
+        },
+        "fall-left": {
+          "frames": [
+            36,
+            37,
+            38
+          ],
+          "fps": 10
+        }
+      }
+    }
+  ]
+}

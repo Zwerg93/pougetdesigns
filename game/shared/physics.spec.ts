@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import { canCollect, createPlayer, PHYSICS, stepPlayer, touchingDoor, animationFor } from './physics';
+import { InputState, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerState, TILE_SIZE } from './types';
+import { levelFromAscii } from './test-utils';
+import { reachabilityLimits, Reachability } from './level/reachability';
+
+const NONE: InputState = { left: false, right: false, jump: false, jumpPressed: false, down: false };
+const input = (p: Partial<InputState>): InputState => ({ ...NONE, ...p });
+
+function run(player: PlayerState, level: ReturnType<typeof levelFromAscii>, frames: number, inp: (f: number) => InputState): void {
+  for (let f = 0; f < frames; f++) stepPlayer(player, inp(f), level);
+}
+
+const OPEN = levelFromAscii([
+  '##############################',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '#............................#',
+  '##############################',
+]);
+
+describe('physics', () => {
+  it('constants prevent tunnelling', () => {
+    expect(PHYSICS.maxFallSpeed).toBeLessThan(TILE_SIZE);
+    expect(PHYSICS.maxRunSpeed).toBeGreaterThanOrEqual(2);
+    expect(PHYSICS.maxRunSpeed).toBeLessThanOrEqual(2.5);
+  });
+
+  it('falls and lands on the ground', () => {
+    const p = createPlayer({ x: 5, y: 2 });
+    p.onGround = false;
+    run(p, OPEN, 120, () => NONE);
+    expect(p.onGround).toBe(true);
+    expect(p.y + PLAYER_HEIGHT).toBe(11 * TILE_SIZE);
+    expect(p.vy).toBe(0);
+    expect(animationFor(p)).toBe('idle-right');
+  });
+
+  it('cannot walk through walls (including the level edge)', () => {
+    const level = levelFromAscii(['..........', '....#.....', '....#.....', '##########']);
+    const p = createPlayer({ x: 1, y: 2 });
+    run(p, level, 200, () => input({ right: true }));
+    expect(p.x + PLAYER_WIDTH).toBeLessThanOrEqual(4 * TILE_SIZE);
+    const q = createPlayer({ x: 2, y: 2 });
+    run(q, level, 200, () => input({ left: true }));
+    expect(q.x).toBe(0);
+  });
+
+  it('never leaves the world', () => {
+    const level = levelFromAscii(['.....', '.....', '.....']);
+    const p = createPlayer({ x: 2, y: 1 });
+    run(p, level, 300, (f) => input({ left: f % 100 < 50, right: f % 100 >= 50, jump: true, jumpPressed: f % 30 === 0 }));
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x + PLAYER_WIDTH).toBeLessThanOrEqual(5 * TILE_SIZE);
+    expect(p.y).toBeGreaterThanOrEqual(0);
+    expect(p.y + PLAYER_HEIGHT).toBeLessThanOrEqual(3 * TILE_SIZE);
+  });
+
+  it('one-way platform: jump through from below, stand on it, drop with down', () => {
+    const level = levelFromAscii(['......', '......', '......', '..==..', '......', '......', '######']);
+    const p = createPlayer({ x: 2, y: 5 });
+    run(p, level, 80, (f) => input({ jump: true, jumpPressed: f === 0 }));
+    expect(p.onGround).toBe(true);
+    expect(p.y + PLAYER_HEIGHT).toBe(3 * TILE_SIZE); // standing on the platform
+    run(p, level, 60, () => input({ down: true }));
+    expect(p.y + PLAYER_HEIGHT).toBe(6 * TILE_SIZE); // back on the floor
+  });
+
+  it('variable jump height: releasing early jumps lower', () => {
+    const high = createPlayer({ x: 5, y: 10 });
+    const low = createPlayer({ x: 5, y: 10 });
+    let minHigh = high.y;
+    let minLow = low.y;
+    for (let f = 0; f < 60; f++) {
+      stepPlayer(high, input({ jump: true, jumpPressed: f === 0 }), OPEN);
+      stepPlayer(low, input({ jump: f < 3, jumpPressed: f === 0 }), OPEN);
+      minHigh = Math.min(minHigh, high.y);
+      minLow = Math.min(minLow, low.y);
+    }
+    expect(minLow).toBeGreaterThan(minHigh + TILE_SIZE);
+  });
+
+  it('coyote time and jump buffer', () => {
+    // walk off a ledge and press jump a few frames later
+    const ledge = levelFromAscii(['..........', '..........', '..........', '..........', '###.......', '##########']);
+    const p = createPlayer({ x: 2, y: 3 });
+    let f = 0;
+    while (p.onGround && f < 100) stepPlayer(p, input({ right: true }), ledge), f++;
+    stepPlayer(p, input({ right: true }), ledge);
+    stepPlayer(p, input({ right: true }), ledge);
+    stepPlayer(p, input({ right: true, jump: true, jumpPressed: true }), ledge);
+    expect(p.vy).toBeLessThan(-PHYSICS.jumpVelocity + 1);
+
+    // press jump shortly before landing -> jumps right after touching down
+    const q = createPlayer({ x: 5, y: 7 });
+    q.onGround = false;
+    let frames = 0;
+    while (q.y + PLAYER_HEIGHT < 11 * TILE_SIZE - 10) stepPlayer(q, NONE, OPEN), frames++;
+    stepPlayer(q, input({ jump: true, jumpPressed: true }), OPEN);
+    let jumped = false;
+    for (let i = 0; i < PHYSICS.jumpBufferFrames; i++) {
+      stepPlayer(q, input({ jump: true }), OPEN);
+      if (q.vy < -PHYSICS.jumpVelocity + 1) jumped = true;
+    }
+    expect(jumped).toBe(true);
+  });
+
+  it('canCollect and touchingDoor', () => {
+    const p = createPlayer({ x: 3, y: 4 });
+    expect(canCollect(p, { id: 'c0', tx: 3, ty: 4 })).toBe(true);
+    expect(canCollect(p, { id: 'c1', tx: 4, ty: 4 })).toBe(false);
+    expect(canCollect({ x: p.x, y: p.y }, { id: 'c0', tx: 3, ty: 4 })).toBe(true);
+    const level = { ...OPEN, doors: [{ side: 'right' as const, tx: 6, ty: 4 }] };
+    expect(touchingDoor(p, level)).toBeNull();
+    const q = createPlayer({ x: 6, y: 4 });
+    expect(touchingDoor(q, level)?.side).toBe('right');
+  });
+});
+
+describe('jump model vs. real physics (simulation)', () => {
+  /** Max rise of the feet (px) and max horizontal distance until the feet are back at start height. */
+  function measure(): { rise: number; distance: number } {
+    const p = createPlayer({ x: 2, y: 10 });
+    const startFeet = p.y + PLAYER_HEIGHT;
+    const startX = p.x;
+    let rise = 0;
+    let distance = 0;
+    for (let f = 0; f < 200; f++) {
+      stepPlayer(p, input({ right: true, jump: true, jumpPressed: f === 0 }), OPEN);
+      rise = Math.max(rise, startFeet - (p.y + PLAYER_HEIGHT));
+      if (p.onGround && f > 0) break;
+      distance = p.x - startX;
+    }
+    return { rise, distance };
+  }
+
+  it('reachability assumptions stay below the measured jump', () => {
+    const measured = measure();
+    const limits = reachabilityLimits();
+    // eslint-disable-next-line no-console
+    console.log('measured jump', measured, 'model limits', limits);
+    expect(limits.maxRiseTiles).toBeGreaterThanOrEqual(2);
+    expect(limits.maxRiseTiles * TILE_SIZE).toBeLessThanOrEqual(measured.rise);
+    expect(limits.maxFlatGapTiles).toBeGreaterThanOrEqual(2);
+    // centre to centre the player travels (gap + 1) tiles when clearing `gap` tiles
+    expect((limits.maxFlatGapTiles + 1) * TILE_SIZE).toBeLessThanOrEqual(measured.distance + PLAYER_WIDTH);
+  });
+
+  it('a ledge one tile higher than the model allows is rejected, the allowed one is really climbable', () => {
+    const { maxRiseTiles } = reachabilityLimits();
+    const make = (h: number): ReturnType<typeof levelFromAscii> => {
+      const rows: string[] = [];
+      for (let y = 0; y < 12; y++) {
+        let row = '';
+        for (let x = 0; x < 12; x++) row += y === 11 || (x >= 6 && y >= 11 - h) ? '#' : '.';
+        rows.push(row);
+      }
+      return levelFromAscii(rows);
+    };
+    const tooHigh = make(maxRiseTiles + 1);
+    expect(new Reachability(tooHigh).findPath({ x: 2, y: 10 }, { x: 8, y: 10 - maxRiseTiles - 1 })).toBeNull();
+
+    const ok = make(maxRiseTiles);
+    const p = createPlayer({ x: 5, y: 10 });
+    run(p, ok, 120, (f) => input({ jump: true, jumpPressed: f === 0, right: f >= 14 }));
+    expect(p.onGround).toBe(true);
+    expect(p.y + PLAYER_HEIGHT).toBe((11 - maxRiseTiles) * TILE_SIZE);
+  });
+});

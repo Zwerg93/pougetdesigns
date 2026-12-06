@@ -1,0 +1,52 @@
+# Catcrime multiplayer game server (pougetdesigns.com/spiel)
+#
+# Lives on the VM in ~/catcrime/ next to server.mjs (an esbuild bundle that must be
+# self-contained: core + ws inlined, no node_modules). Deployed by .github/workflows/deploy.yml,
+# see deploy/README.md. nginx proxies wss://pougetdesigns.com/game-ws -> 127.0.0.1:8090.
+name: catcrime
+
+services:
+  catcrime-game:
+    image: node:24-alpine
+    container_name: catcrime-game
+    command: ["node", "/app/server.mjs"]
+    working_dir: /app
+    user: node
+    restart: unless-stopped
+    init: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8090"
+      NODE_ENV: production
+      ALLOWED_ORIGINS: https://pougetdesigns.com,https://www.pougetdesigns.com
+      # Small heap: the VM has 1 GB RAM and no swap.
+      NODE_OPTIONS: --max-old-space-size=64
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      # Optional: only if the server reads the theme list at runtime instead of bundling it.
+      # The deploy script then also has to ship the file (see deploy/README.md, "Manifest").
+      # - ./manifest.json:/app/manifest.json:ro
+    ports:
+      # Only reachable from the host (nginx), never from the internet directly.
+      - "127.0.0.1:8090:8090"
+    mem_limit: 96m
+    memswap_limit: 96m
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
