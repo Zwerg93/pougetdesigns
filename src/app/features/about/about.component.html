@@ -1,36 +1,53 @@
-<section class="py-20 bg-brand-light dark:bg-brand-dark transition-colors duration-300">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-      
-      <!-- Bio Details -->
-      <div class="space-y-6">
-        <span class="text-xs font-bold uppercase tracking-widest text-brand-primary dark:text-brand-secondary">Über Mich</span>
-        <h1 class="text-4xl sm:text-5xl font-black text-brand-text-head dark:text-white tracking-tight">Marcel Pouget</h1>
-        <p class="text-lg text-brand-primary dark:text-brand-secondary font-semibold font-display">Kreativer Kopf, Designer & Fotograf</p>
-        
-        <p class="text-brand-text-body dark:text-gray-300 leading-relaxed">
+<section class="section">
+  <div class="container-page">
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+
+      <!-- Porträt -->
+      <figure class="order-1 lg:order-2 flex justify-center">
+        <div class="relative w-full max-w-md">
+          <div class="absolute -inset-3 rounded-lg border border-brand-primary/25 dark:border-brand-primary-dark/25 translate-x-4 translate-y-4" aria-hidden="true"></div>
+          <img src="about/marcel-pouget-800.webp"
+               srcset="about/marcel-pouget-480.webp 480w, about/marcel-pouget-800.webp 800w"
+               sizes="(max-width: 1024px) 90vw, 448px"
+               width="800" height="1252" fetchpriority="high"
+               alt="Porträt von Marcel Pouget mit lockigem braunem Haar, Jeansjacke und weißem Shirt vor dunklem Hintergrund"
+               class="relative w-full aspect-[4/5] object-cover object-[50%_30%] rounded-lg bg-brand-dark" style="box-shadow: var(--shadow-lg)">
+        </div>
+      </figure>
+
+      <!-- Text -->
+      <div class="order-2 lg:order-1 space-y-6">
+        <span class="eyebrow">Über mich</span>
+        <h1 class="text-4xl sm:text-5xl font-bold text-brand-text-head dark:text-white tracking-tight">Marcel Pouget</h1>
+        <p class="text-lg text-brand-primary dark:text-brand-primary-dark font-semibold">Kreativer Kopf, Designer &amp; Fotograf</p>
+
+        <p class="text-brand-text-body dark:text-brand-text-body-dark leading-relaxed">
           Mit meiner Leidenschaft für visuelle Ästhetik und präzises Design unterstütze ich Unternehmen und Betriebe dabei, einen unvergesslichen analogen und digitalen Eindruck zu hinterlassen. Meine Arbeit verbindet klassische Printmedien, moderne Weblayouts und authentische Fotografie zu einer harmonischen Einheit.
         </p>
-        
-        <p class="text-brand-text-body dark:text-gray-300 leading-relaxed">
-          Bei Pouget Designs legen wir größten Wert auf Details. Egal ob es die Haptik einer gedruckten Broschüre, die feine Typografie einer Website oder der perfekte Bildausschnitt eines Fotoshootings ist – wir schaffen maßgeschneiderte Lösungen mit einer ganz persönlichen Note.
-        </p>
-      </div>
 
-      <!-- Image Area / Design Element -->
-      <div class="relative flex justify-center">
-        <div class="w-full max-w-md aspect-square card-neo bg-brand-primary border-none shadow-sm flex items-center justify-center text-center p-8 relative overflow-hidden group text-white">
-          <div class="absolute inset-0 bg-gradient-to-tr from-brand-secondary/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-          <div class="space-y-4 relative z-10">
-            <div class="text-brand-secondary text-6xl font-black">"</div>
-            <p class="text-xl md:text-2xl font-bold text-white italic leading-relaxed font-display">
-              Design ist nicht nur wie es aussieht, sondern wie es funktioniert.
-            </p>
-            <p class="text-sm font-semibold uppercase tracking-wider text-purple-200">
-              — Steve Jobs
-            </p>
-          </div>
+        <p class="text-brand-text-body dark:text-brand-text-body-dark leading-relaxed">
+          Bei Pouget Designs lege ich größten Wert auf Details. Egal ob es die Haptik einer gedruckten Broschüre, die feine Typografie einer Website oder der perfekte Bildausschnitt eines Fotoshootings ist – ich schaffe maßgeschneiderte Lösungen mit einer ganz persönlichen Note.
+        </p>
+
+        <ul class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <li class="card-neo px-4 py-3">
+            <span class="block text-sm font-semibold text-brand-text-head dark:text-white">Print</span>
+            <span class="block text-sm text-brand-text-muted dark:text-brand-text-muted-dark">Speisekarten, Broschüren, Plakate</span>
+          </li>
+          <li class="card-neo px-4 py-3">
+            <span class="block text-sm font-semibold text-brand-text-head dark:text-white">Web</span>
+            <span class="block text-sm text-brand-text-muted dark:text-brand-text-muted-dark">Design und Umsetzung</span>
+          </li>
+          <li class="card-neo px-4 py-3">
+            <span class="block text-sm font-semibold text-brand-text-head dark:text-white">Fotografie</span>
+            <span class="block text-sm text-brand-text-muted dark:text-brand-text-muted-dark">Shootings vor Ort</span>
+          </li>
+        </ul>
+
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <a routerLink="/kontakt" class="btn-primary">Kontakt aufnehmen</a>
+          <a routerLink="/portfolio" class="btn-secondary">Projekte ansehen</a>
         </div>
       </div>
 

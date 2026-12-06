@@ -41,7 +41,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about.component').then(m => m.AboutComponent),
     data: {
       seo: {
-        title: 'Über Mich',
+        title: 'Über mich',
         description: 'Lernen Sie mich kennen. Als Designer und Fotograf verbinde ich kreative Ästhetik mit technischer Präzision für Ihren perfekten Markenauftritt.'
       }
     }

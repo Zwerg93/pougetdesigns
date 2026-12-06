@@ -6,58 +6,154 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', sans-serif;
-  --font-display: 'Outfit', sans-serif;
+  /* Schrift und Farben nach DESIGN.md, Kanal "Landing und Ratgeber" */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: var(--font-sans);
 
-  --color-brand-primary: #7c3aed;      /* Digital Violet-Blue */
-  --color-brand-secondary: #f59e0b;    /* Warm Amber/Orange-Yellow */
-  --color-brand-accent: #10b981;       /* Emerald Accent */
-  --color-brand-dark: #0f172a;         /* Deep Slate Blue-Gray */
-  --color-brand-light: #fafafa;        /* Off-white */
-  --color-brand-text-head: #1e293b;    /* Slate 800 */
-  --color-brand-text-body: #475569;    /* Slate 600 */
+  /* Günselviolett: Hauptaktion, hell */
+  --color-brand-primary: #7059A0;
+  --color-brand-primary-hover: #5A4582;
+  --color-brand-primary-active: #443364;
+  /* Hauptaktion im Dunkelmodus */
+  --color-brand-primary-dark: #9B86CD;
+  --color-brand-primary-dark-hover: #B4A2DF;
+  --color-brand-primary-dark-active: #826DB3;
+
+  /* Bernstein bleibt nur für Ruby-Mode und das Spiel */
+  --color-brand-secondary: #f59e0b;
+  --color-brand-accent: #10b981;
+
+  /* Flächen */
+  --color-brand-light: #F8FAFC;       /* Seitenfläche hell */
+  --color-brand-dark: #09090B;        /* Seitenfläche dunkel */
+  --color-brand-surface: #FFFFFF;     /* Karte hell */
+  --color-brand-surface-alt: #F1F5F9; /* abgesetzte Fläche hell */
+  --color-brand-surface-dark: #18181B;
+  --color-brand-surface-dark-alt: #27272A;
+  --color-brand-line: #E2E8F0;
+
+  /* Text */
+  --color-brand-text-head: #0F172A;
+  --color-brand-text-body: #334155;
+  --color-brand-text-muted: #64748B;
+  --color-brand-text-head-dark: #FFFFFF;
+  --color-brand-text-body-dark: #E4E4E7;
+  --color-brand-text-muted-dark: #A1A1AA;
+
+  --shadow-lg: 0 12px 32px -8px rgb(15 23 42 / 0.18), 0 4px 10px -4px rgb(15 23 42 / 0.10);
 }
 
-/* Custom styling for body to respect Light/Dark Mode globally */
 body {
-  @apply transition-colors duration-300 font-sans;
+  @apply font-sans;
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
-/* Prevent horizontal layout shifts and scrolling */
 html {
   overflow-y: scroll;
   overflow-x: hidden;
+  scroll-padding-top: 86px; /* fixierte Kopfzeile 70px + Luft */
 }
 body {
   max-width: 100%;
   overflow-x: hidden;
 }
 
-/* Base Headings Styling */
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--color-brand-text-head);
+  text-wrap: balance;
 }
 .dark h1, .dark h2, .dark h3, .dark h4, .dark h5, .dark h6 {
-  color: #ffffff;
+  color: var(--color-brand-text-head-dark);
 }
 
-/* Custom utility for clean borders, rounded container and Neobrutalism shadow */
+/* Sichtbarer Fokusring für Tastaturnutzung */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-brand-primary-dark);
+}
+
+/* Eigene Bausteine liegen in der Ebene "components", damit Tailwind-Utilities (hidden, w-full …) sie überschreiben können. */
+@layer components {
+/* Seitenrahmen: höchstens 1200px, 1.5rem seitlich */
+.container-page {
+  width: 100%;
+  max-width: calc(1200px + 3rem);
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+/* Abschnitte: regulär 6rem vertikal */
+.section {
+  padding-block: 4rem;
+}
+@media (min-width: 768px) {
+  .section { padding-block: 6rem; }
+}
+
+/* Kleine Überzeile über Abschnittstiteln */
+.eyebrow {
+  @apply text-xs font-semibold uppercase tracking-widest text-brand-primary dark:text-brand-primary-dark;
+}
+
+/* Karte: Fläche, feiner Rand, 8px Radius */
 .card-neo {
-  @apply border border-slate-200 dark:border-white/10 rounded-2xl bg-white dark:bg-white/5 transition-all duration-300;
+  @apply border border-brand-line dark:border-white/10 rounded-lg bg-brand-surface dark:bg-brand-surface-dark transition-all duration-300;
 }
-.card-neo:hover {
-  @apply shadow-xl shadow-brand-primary/10 -translate-y-1;
+a.card-neo:hover, .card-neo.group:hover {
+  box-shadow: var(--shadow-lg);
+  border-color: color-mix(in srgb, var(--color-brand-primary) 35%, transparent);
 }
 
-/* Primärer gefüllter Button */
+/* Hauptaktion: gefüllt, 4px Radius */
 .btn-primary {
-  @apply inline-flex items-center justify-center px-6 py-3 bg-brand-primary hover:bg-violet-700 text-white font-bold rounded-full transition-all duration-300 shadow-md hover:shadow-lg hover:shadow-brand-primary/20 cursor-pointer;
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded bg-brand-primary hover:bg-brand-primary-hover active:bg-brand-primary-active text-white font-semibold transition-colors duration-200 cursor-pointer;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.dark .btn-primary {
+  @apply bg-brand-primary-dark hover:bg-brand-primary-dark-hover active:bg-brand-primary-dark-active text-brand-dark;
 }
 
-/* Sekundärer Outline Button */
+/* Sekundäre Aktion: transparent mit violetter Kontur */
 .btn-secondary {
-  @apply inline-flex items-center justify-center px-6 py-3 border border-brand-primary hover:bg-brand-primary text-brand-primary hover:text-white font-bold rounded-full transition-all duration-300 cursor-pointer;
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded border border-brand-primary bg-transparent text-brand-primary hover:bg-brand-primary/8 font-semibold transition-colors duration-200 cursor-pointer;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.dark .btn-secondary {
+  @apply border-brand-primary-dark text-brand-primary-dark hover:bg-brand-primary-dark/10;
+}
+
+.btn-lg {
+  font-size: 1.05rem;
+  padding: 0.95rem 1.75rem;
+}
+
+/* Eingabefelder */
+.field {
+  @apply w-full min-h-11 px-4 py-2.5 rounded bg-brand-surface dark:bg-brand-surface-dark border border-slate-300 dark:border-white/15 text-brand-text-head dark:text-white placeholder:text-brand-text-muted transition-colors;
+}
+.field:focus {
+  @apply outline-none border-brand-primary dark:border-brand-primary-dark;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-primary) 22%, transparent);
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Thematic Yarn Roll Loading Spinner */

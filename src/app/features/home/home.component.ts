@@ -7,7 +7,8 @@ import { ProjectService } from '../../core/services/project.service';
   selector: 'app-home',
   standalone: true,
   imports: [RouterLink, NgOptimizedImage],
-  templateUrl: './home.component.html'
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.css'
 })
 export class HomeComponent {
   projectService = inject(ProjectService);

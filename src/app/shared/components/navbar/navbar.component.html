@@ -1,99 +1,70 @@
-<nav class="bg-brand-primary dark:bg-brand-dark/95 border-b border-white/10 text-white sticky top-0 z-40 shadow-lg backdrop-blur-md transition-all duration-300">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between h-20">
+<a href="#inhalt" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] btn-primary">Zum Inhalt springen</a>
 
-      <!-- Brand Logo using logo-small.png -->
-      <div class="flex-shrink-0">
-        <a routerLink="/" class="flex items-center gap-2.5 text-lg sm:text-xl font-bold tracking-wider hover:text-amber-200 transition-colors duration-300">
-          <img src="logo-small.png" alt="Pouget Designs Logo" title="Pouget Designs Logo" class="w-8 h-8 rounded-lg shadow-md object-contain bg-white p-0.5">
-          POUGET DESIGNS
-        </a>
-      </div>
+<header class="sticky top-0 z-40 h-[70px] bg-brand-light/85 dark:bg-brand-dark/85 backdrop-blur-md border-b border-brand-line dark:border-white/10">
+  <nav class="container-page h-full flex items-center justify-between gap-6" aria-label="Hauptnavigation">
 
-      <!-- Desktop Navigation Links -->
-      <div class="hidden md:flex items-center space-x-8">
-        <a routerLink="/" routerLinkActive="text-amber-200 after:w-full" [routerLinkActiveOptions]="{exact: true}"
-           class="relative py-2 hover:text-amber-200 font-medium transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-0 after:bg-brand-secondary after:transition-all after:duration-300">Home</a>
+    <!-- Logo und Name -->
+    <a routerLink="/" (click)="closeMenu()" class="flex items-center gap-3 shrink-0 text-brand-text-head dark:text-white font-bold tracking-wide">
+      <img src="logo-small.png" alt="" width="40" height="40" class="w-10 h-10 rounded object-contain bg-white p-0.5 border border-brand-line dark:border-white/10">
+      <span>POUGET DESIGNS</span>
+    </a>
 
-        <a routerLink="/leistungen" routerLinkActive="text-amber-200 after:w-full"
-           class="relative py-2 hover:text-amber-200 font-medium transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-0 after:bg-brand-secondary after:transition-all after:duration-300">Leistungen</a>
+    <!-- Links ab 769px -->
+    <ul class="hidden md:flex items-center gap-1 text-[0.95rem]">
+      @for (link of links; track link.path) {
+        <li>
+          <a [routerLink]="link.path" routerLinkActive="!text-brand-primary dark:!text-brand-primary-dark after:!scale-x-100" #rla="routerLinkActive"
+             [routerLinkActiveOptions]="{ exact: !!link.exact }" [attr.aria-current]="rla.isActive ? 'page' : null"
+             class="relative px-3 py-2 font-medium text-brand-text-body dark:text-brand-text-body-dark hover:text-brand-primary dark:hover:text-brand-primary-dark transition-colors after:absolute after:left-3 after:right-3 after:-bottom-0.5 after:h-0.5 after:bg-current after:scale-x-0 after:origin-left after:transition-transform">
+            {{ link.label }}
+          </a>
+        </li>
+      }
+    </ul>
 
-        <a routerLink="/portfolio" routerLinkActive="text-amber-200 after:w-full"
-           class="relative py-2 hover:text-amber-200 font-medium transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-0 after:bg-brand-secondary after:transition-all after:duration-300">Portfolio</a>
+    <div class="flex items-center gap-2">
+      <!-- Ruby-Mode (Easter Egg) -->
+      <button (click)="rubyModeService.triggerRubyMode()" type="button"
+              class="p-2.5 rounded text-brand-text-muted dark:text-brand-text-muted-dark hover:text-brand-primary dark:hover:text-brand-primary-dark hover:bg-brand-surface-alt dark:hover:bg-white/5 transition-colors"
+              title="Ruby-Mode aktivieren" aria-label="Ruby-Mode aktivieren">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 14c-1.66 0-3 1.34-3 3 0 2 2 3.5 3 3.5s3-1.5 3-3.5c0-1.66-1.34-3-3-3zm-4.5-4c-.83 0-1.5.67-1.5 1.5s1 2.5 1.5 2.5 1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm9 0c-.83 0-1.5.67-1.5 1.5 0 1 .5 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm-6.5-3c-.83 0-1.5.67-1.5 1.5 0 1 1 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm4 0c-.83 0-1.5.67-1.5 1.5 0 1 1 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5z"/>
+        </svg>
+      </button>
 
-        <a routerLink="/about" routerLinkActive="text-amber-200 after:w-full"
-           class="relative py-2 hover:text-amber-200 font-medium transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-0 after:bg-brand-secondary after:transition-all after:duration-300">Über Mich</a>
+      <!-- Hauptaktion -->
+      <a routerLink="/kontakt" class="btn-primary hidden md:inline-flex !py-2.5 !px-5">Kontakt</a>
 
-        <a routerLink="/spiel" routerLinkActive="text-amber-200 after:w-full"
-           class="relative py-2 hover:text-amber-200 font-medium transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-0 after:bg-brand-secondary after:transition-all after:duration-300">Spiel</a>
-
-        <a routerLink="/kontakt" routerLinkActive="text-amber-200 after:w-full"
-           class="relative py-2 hover:text-amber-200 font-medium transition-colors duration-300 after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-0 after:bg-brand-secondary after:transition-all after:duration-300">Kontakt</a>
-      </div>
-
-      <!-- Desktop Action Area: Ruby-Mode Paw Toggler -->
-      <div class="hidden md:flex items-center ml-4">
-        <button (click)="rubyModeService.triggerRubyMode()" type="button"
-                class="p-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-brand-secondary/30 transition-all duration-300 text-gray-200 hover:text-amber-200 shadow-inner"
-                title="Ruby-Mode aktivieren (Katzenpfötchen)">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 14c-1.66 0-3 1.34-3 3 0 2 2 3.5 3 3.5s3-1.5 3-3.5c0-1.66-1.34-3-3-3zm-4.5-4c-.83 0-1.5.67-1.5 1.5s1 2.5 1.5 2.5 1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm9 0c-.83 0-1.5.67-1.5 1.5 0 1 .5 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm-6.5-3c-.83 0-1.5.67-1.5 1.5 0 1 1 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm4 0c-.83 0-1.5.67-1.5 1.5 0 1 1 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5z"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Mobile Hamburger and Ruby-Mode Button Wrapper -->
-      <div class="flex items-center gap-3 md:hidden">
-        <!-- Ruby-Mode toggle for Mobile -->
-        <button (click)="rubyModeService.triggerRubyMode()" type="button"
-                class="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-gray-200 hover:text-amber-200 transition-colors"
-                title="Ruby-Mode">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 14c-1.66 0-3 1.34-3 3 0 2 2 3.5 3 3.5s3-1.5 3-3.5c0-1.66-1.34-3-3-3zm-4.5-4c-.83 0-1.5.67-1.5 1.5s1 2.5 1.5 2.5 1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm9 0c-.83 0-1.5.67-1.5 1.5 0 1 .5 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm-6.5-3c-.83 0-1.5.67-1.5 1.5 0 1 1 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5zm4 0c-.83 0-1.5.67-1.5 1.5 0 1 1 2.5 1.5 2.5s1.5-1.5 1.5-2.5c0-.83-.67-1.5-1.5-1.5z"/>
-          </svg>
-        </button>
-
-        <!-- Hamburger Icon -->
-        <button (click)="toggleMenu()" type="button"
-                class="inline-flex items-center justify-center p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 focus:outline-none transition-colors"
-                aria-controls="mobile-menu"
-                [aria-expanded]="isOpen()">
-          <span class="sr-only">Menü öffnen</span>
-          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            @if (isOpen()) {
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            } @else {
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            }
-          </svg>
-        </button>
-      </div>
-
+      <!-- Menübutton bis 768px -->
+      <button (click)="toggleMenu()" type="button"
+              class="md:hidden inline-flex items-center justify-center p-2.5 rounded text-brand-text-head dark:text-white hover:bg-brand-surface-alt dark:hover:bg-white/5 transition-colors"
+              aria-controls="mobile-menu" [attr.aria-expanded]="isOpen()" [attr.aria-label]="isOpen() ? 'Menü schließen' : 'Menü öffnen'">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          @if (isOpen()) {
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          } @else {
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          }
+        </svg>
+      </button>
     </div>
-  </div>
+  </nav>
 
-  <!-- Mobile Dropdown Menu -->
+  <!-- Vertikale Navigation unter der Kopfzeile -->
   @if (isOpen()) {
-    <div class="md:hidden bg-brand-primary dark:bg-brand-dark border-t border-white/10 animate-fadeIn" id="mobile-menu">
-      <div class="px-3 pt-3 pb-6 space-y-2">
-        <a routerLink="/" (click)="closeMenu()" routerLinkActive="text-amber-200 bg-white/5" [routerLinkActiveOptions]="{exact: true}"
-           class="block px-4 py-3 rounded-xl text-base font-semibold hover:bg-white/5 hover:text-amber-200 transition-all">Home</a>
-
-        <a routerLink="/leistungen" (click)="closeMenu()" routerLinkActive="text-amber-200 bg-white/5"
-           class="block px-4 py-3 rounded-xl text-base font-semibold hover:bg-white/5 hover:text-amber-200 transition-all">Leistungen</a>
-
-        <a routerLink="/portfolio" (click)="closeMenu()" routerLinkActive="text-amber-200 bg-white/5"
-           class="block px-4 py-3 rounded-xl text-base font-semibold hover:bg-white/5 hover:text-amber-200 transition-all">Portfolio</a>
-
-        <a routerLink="/about" (click)="closeMenu()" routerLinkActive="text-amber-200 bg-white/5"
-           class="block px-4 py-3 rounded-xl text-base font-semibold hover:bg-white/5 hover:text-amber-200 transition-all">Über Mich</a>
-
-        <a routerLink="/spiel" (click)="closeMenu()" routerLinkActive="text-amber-200 bg-white/5"
-           class="block px-4 py-3 rounded-xl text-base font-semibold hover:bg-white/5 hover:text-amber-200 transition-all">Spiel</a>
-
-        <a routerLink="/kontakt" (click)="closeMenu()" routerLinkActive="text-amber-200 bg-white/5"
-           class="block px-4 py-3 rounded-xl text-base font-semibold hover:bg-white/5 hover:text-amber-200 transition-all">Kontakt</a>
-      </div>
+    <div id="mobile-menu" class="md:hidden border-b border-brand-line dark:border-white/10 bg-brand-light dark:bg-brand-dark shadow-lg">
+      <ul class="container-page py-3 space-y-1">
+        @for (link of links; track link.path) {
+          <li>
+            <a [routerLink]="link.path" (click)="closeMenu()" routerLinkActive="bg-brand-primary/10 !text-brand-primary dark:!text-brand-primary-dark"
+               [routerLinkActiveOptions]="{ exact: !!link.exact }"
+               class="block px-4 py-3 rounded font-medium text-brand-text-head dark:text-white hover:bg-brand-surface-alt dark:hover:bg-white/5 transition-colors">{{ link.label }}</a>
+          </li>
+        }
+        <li class="pt-2">
+          <a routerLink="/kontakt" (click)="closeMenu()" class="btn-primary w-full">Kontakt aufnehmen</a>
+        </li>
+      </ul>
     </div>
   }
-</nav>
+</header>

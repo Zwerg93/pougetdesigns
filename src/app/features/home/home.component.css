@@ -1,0 +1,78 @@
+/* Hero nach DESIGN.md: zwei gleich breite Spalten mit 4rem Abstand, bis 960px gestapelt */
+.hero-grid {
+  grid-template-columns: 1fr 1fr;
+  gap: 4rem;
+}
+.hero-title {
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.hero-lead {
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
+.hero-portrait {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 440px;
+  perspective: 1200px;
+}
+.hero-frame {
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #09090b;
+  box-shadow: var(--shadow-lg);
+  transform: rotateY(-8deg) rotateX(3deg);
+  transition: transform 0.5s ease;
+}
+.hero-portrait:hover .hero-frame {
+  transform: none;
+}
+.hero-caption {
+  position: absolute;
+  left: -1.5rem;
+  bottom: 2rem;
+  padding: 0.75rem 1rem;
+  box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 960px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 3rem;
+  }
+  .hero-copy {
+    text-align: center;
+  }
+  .hero-copy .hero-lead {
+    margin-inline: auto;
+  }
+  .hero-actions,
+  .hero-facts {
+    justify-content: center;
+  }
+  .hero-title {
+    font-size: 2.8rem;
+  }
+  .hero-frame {
+    transform: none;
+  }
+  .hero-portrait {
+    max-width: 360px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-title {
+    font-size: 2.2rem;
+  }
+  .hero-caption {
+    left: 0.75rem;
+    bottom: 0.75rem;
+  }
+}
