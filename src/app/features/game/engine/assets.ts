@@ -4,6 +4,8 @@ export interface ThemeAssets {
   theme: ThemeManifest;
   tileset: HTMLImageElement | null;
   background: HTMLImageElement | null;
+  /** Trap sheet (TrapSprite layout), null if the manifest has none or it failed to load. */
+  traps: HTMLImageElement | null;
 }
 
 export interface CharacterAssets {
@@ -72,10 +74,11 @@ export async function loadGameAssets(
   const characters = new Map<string, CharacterAssets>();
   const itemsP = track(loadImage(manifest.items));
   for (const theme of manifest.themes) {
-    const entry: ThemeAssets = { theme, tileset: null, background: null };
+    const entry: ThemeAssets = { theme, tileset: null, background: null, traps: null };
     themes.set(theme.id, entry);
     track(loadImage(theme.tileset)).then((img) => (entry.tileset = img));
     if (theme.background) track(loadImage(theme.background)).then((img) => (entry.background = img));
+    if (theme.traps) track(loadImage(theme.traps)).then((img) => (entry.traps = img));
   }
   for (const character of manifest.characters) {
     const entry: CharacterAssets = { character, sheet: null };

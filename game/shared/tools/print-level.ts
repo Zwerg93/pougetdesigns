@@ -5,6 +5,7 @@
 // (Node's built-in type stripping cannot run the core directly because types.ts uses a const enum.)
 //
 // Legend: # solid  = platform  . air  ^ spikes (floor)  v spikes (ceiling)  D door  o coin
+//         T spring  ~ crumbling platform  M mousetrap  P pot
 //         S spawnLeft  s spawnRight  * A* path nodes (spawnLeft -> right door)
 
 import { Collision, Difficulty, DIFFICULTIES, LevelData } from '../types';
@@ -19,7 +20,17 @@ export function levelToAscii(level: LevelData, showPath = true): string {
       const c = level.collision[y * columns + x];
       const solidBelow = y + 1 >= rows || level.collision[(y + 1) * columns + x] === Collision.Solid;
       row.push(
-        c === Collision.Solid ? '#' : c === Collision.Platform ? '=' : c === Collision.Hazard ? (solidBelow ? '^' : 'v') : '.',
+        c === Collision.Solid
+          ? '#'
+          : c === Collision.Platform
+            ? '='
+            : c === Collision.Spring
+              ? 'T'
+              : c === Collision.Crumble
+                ? '~'
+                : c === Collision.Hazard
+                  ? solidBelow ? '^' : 'v'
+                  : '.',
       );
     }
     grid.push(row);
@@ -30,6 +41,10 @@ export function levelToAscii(level: LevelData, showPath = true): string {
     grid[d.ty - 1][d.tx] = 'D';
   }
   for (const c of level.coins) grid[c.ty][c.tx] = 'o';
+  for (const t of level.traps ?? []) {
+    if (t.kind === 'mousetrap') grid[t.ty][t.tx] = 'M';
+    if (t.kind === 'pot') grid[t.ty][t.tx] = 'P';
+  }
   grid[level.spawnLeft.y][level.spawnLeft.x] = 'S';
   grid[level.spawnRight.y][level.spawnRight.x] = 's';
   return grid.map((r) => r.join('')).join('\n');

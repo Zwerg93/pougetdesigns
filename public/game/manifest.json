@@ -7,6 +7,7 @@
       "name": "Wiese",
       "tileset": "/game/themes/meadow.png",
       "background": "/game/themes/meadow-bg.png",
+      "traps": "/game/themes/meadow-traps.png",
       "skyTop": "#7ec8f0",
       "skyBottom": "#dff3fb"
     },
@@ -15,6 +16,7 @@
       "name": "Kristallhöhle",
       "tileset": "/game/themes/cave.png",
       "background": "/game/themes/cave-bg.png",
+      "traps": "/game/themes/cave-traps.png",
       "skyTop": "#0e0a1a",
       "skyBottom": "#2a1f44"
     },
@@ -23,6 +25,7 @@
       "name": "Schneegipfel",
       "tileset": "/game/themes/snow.png",
       "background": "/game/themes/snow-bg.png",
+      "traps": "/game/themes/snow-traps.png",
       "skyTop": "#8fb4dc",
       "skyBottom": "#eaf3fb"
     },
@@ -31,6 +34,7 @@
       "name": "Nachtstadt",
       "tileset": "/game/themes/night.png",
       "background": "/game/themes/night-bg.png",
+      "traps": "/game/themes/night-traps.png",
       "skyTop": "#090c26",
       "skyBottom": "#3a2c62"
     }

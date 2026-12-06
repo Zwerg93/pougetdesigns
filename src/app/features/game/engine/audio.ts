@@ -77,6 +77,31 @@ export class GameAudio {
     this.tone(392, 0, 0.18, 'sawtooth', 0.35, 110);
   }
 
+  /** Spring pad launch: rising "boing". */
+  spring(): void {
+    if (!this.ready()) return;
+    this.tone(180, 0, 0.22, 'triangle', 0.5, 720);
+    this.tone(360, 0.05, 0.18, 'sine', 0.25, 1080);
+  }
+
+  /** A crumbling platform gives way. */
+  crumble(): void {
+    if (!this.ready()) return;
+    this.tone(140, 0, 0.16, 'sawtooth', 0.2, 60);
+  }
+
+  /** A falling pot starts to drop / shatters. */
+  potFall(): void {
+    if (!this.ready()) return;
+    this.tone(880, 0, 0.3, 'sine', 0.15, 220);
+  }
+
+  potBreak(): void {
+    if (!this.ready()) return;
+    this.tone(1200, 0, 0.06, 'square', 0.2, 500);
+    this.tone(700, 0.04, 0.1, 'sawtooth', 0.2, 200);
+  }
+
   door(): void {
     if (!this.ready()) return;
     this.tone(220, 0, 0.25, 'triangle', 0.7, 660);

@@ -30,6 +30,8 @@ export interface WfcOptions {
   initial?: (x: number, y: number, p: number) => boolean;
   /** How many backtracking steps are allowed before giving up (default 64). */
   maxBacktracks?: number;
+  /** Per-cell weights (row-major, one array of patternCount per cell); replaces model.weights for that cell. */
+  cellWeights?: readonly (readonly number[])[];
 }
 
 export interface WfcResult {
@@ -59,13 +61,15 @@ export function solveWfc(model: WfcModel, options: WfcOptions): WfcResult | null
   const n = model.patternCount;
   const cellCount = width * height;
   const maxBacktracks = options.maxBacktracks ?? 64;
-  const weights = model.weights;
+  const cellWeights = options.cellWeights;
+  const weightsOf = (c: number): readonly number[] => (cellWeights ? cellWeights[c] : model.weights);
 
   let wave: Uint8Array = new Uint8Array(cellCount * n);
   let counts: Int32Array = new Int32Array(cellCount);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const c = y * width + x;
+      const weights = weightsOf(c);
       for (let p = 0; p < n; p++) {
         const ok = weights[p] > 0 && (!options.initial || options.initial(x, y, p));
         wave[c * n + p] = ok ? 1 : 0;
@@ -147,6 +151,7 @@ export function solveWfc(model: WfcModel, options: WfcOptions): WfcResult | null
     let bestEntropy = Infinity;
     for (let c = 0; c < cellCount; c++) {
       if (counts[c] <= 1) continue;
+      const weights = weightsOf(c);
       let sum = 0;
       let sumLog = 0;
       for (let p = 0; p < n; p++) {
@@ -164,6 +169,7 @@ export function solveWfc(model: WfcModel, options: WfcOptions): WfcResult | null
     if (best < 0) break; // every cell decided
 
     // 2. collapse with weighted random choice
+    const weights = weightsOf(best);
     let total = 0;
     for (let p = 0; p < n; p++) if (wave[best * n + p]) total += weights[p];
     let r = rng.next() * total;

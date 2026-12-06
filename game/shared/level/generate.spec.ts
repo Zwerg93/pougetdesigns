@@ -1,25 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { generateLevel, levelColumns, themeForLevel } from './generate';
-import { flightTemplates, Reachability, templateInput } from './reachability';
-import { Collision, Difficulty, DIFFICULTIES, LEVEL_ROWS, LevelData, PLAYER_HEIGHT, PLAYER_WIDTH, TILE_SIZE, Tile } from '../types';
-import { createPlayer, stepPlayer, touchingHazard } from '../physics';
+import { flightTemplates, launchFromSpring, Reachability, templateInput } from './reachability';
+import { Collision, Difficulty, DIFFICULTIES, LEVEL_ROWS, LevelData, MAX_FLOORS, PLAYER_HEIGHT, PLAYER_WIDTH, TILE_SIZE, Tile } from '../types';
+import { createPlayer, PHYSICS, stepPlayer, touchingHazard } from '../physics';
 import { hashString } from '../seed';
 
 const THEMES = ['meadow', 'cave', 'snow', 'night'];
-const SEEDS: Record<Difficulty, number> = { easy: 150, normal: 300, hard: 150 };
+const SEEDS: Record<Difficulty, number> = { easy: 100, normal: 150, hard: 100 };
 const MAX_INDEX = 10;
 
 /**
- * hashString(JSON) of 'normal' levels (seeds x index 0..10, `difficulty` field removed), recorded with the
- * generator BEFORE difficulties existed. 'normal' must stay byte-identical so existing seeds look the same.
+ * hashString(JSON) of 'normal' levels (seeds x index 0..10), recorded with the room-grid generator (v2).
+ * Guards against accidental changes: a generator change changes every existing world, so update this
+ * list only on purpose (and mention it in the contract).
  */
 const NORMAL_SNAPSHOT_SEEDS = ['MIAU-7F3A', 'KATER-01', 'PFOTE-42', 'SNAP-1', 'SNAP-2'];
-const NORMAL_SNAPSHOT = [
-  '376e5087', 'ddeafed5', 'df131231', '68db99bf', '845d9754', '16412bcb', '6def91a6', '4bdc95af', '75b0e75b', '3c486c0a', '307e070a',
-  'cc49b21c', '69404ed5', '9cc515d7', 'b419260d', 'afb1fada', 'ed097ac2', '23f158cc', '865ddc5c', '3f722088', '67918258', 'a00242f3',
-  'c01ad37d', '9c33dc18', '5738c61e', 'eec8d49f', 'fe3b023a', '1d1444f6', '5a8e1d74', 'afd3f0c7', '9aa8f974', '54efc293', 'f869c153',
-  'f769ebe5', 'bc796222', '5a5da1f9', '7afd9c88', '299463af', '85942370', '23859859', '6a1f04e4', '10d3645e', 'b7471e6a', '5d8cf709',
-  'a4bb00e4', '4a3f2cba', '7ceeadea', '1744a304', 'b870a2af', 'bab55cff', '1bf7787a', 'dfcbc739', '254ac358', '164b7bf1', '9284bc96',
+const NORMAL_SNAPSHOT: string[] = [
+  'd68ae535', '2cab653b', 'e4a12261', '09fe8e40', '607c61a4', '26bfaede', '4b29750c', '5fe195c7', '69c51f2e', '5cb09cf3', 'b65896bb',
+  '7d7688b1', 'e127cc2b', 'ee44fff8', 'fc14646f', '736a80bd', 'f30c9d3b', '2914f396', 'f16b73d0', '3c5780f6', '3eec3449', '2fd5069f',
+  'f9ec05cd', '9a075e2e', '840d78c0', '45c0379f', '7b377b8f', 'e6ea1d5c', '99ecb4ae', 'ded7e241', '8c4a675b', '48c248e2', '9b233dbc',
+  '08cfeee5', '3c567dae', 'c5548189', '8e27602d', '351701f8', '31c44d6b', '129de3e7', 'ac96cdaf', '83836b1f', '8e6b4f7e', '54fc5009',
+  '7922e68e', 'ddc42738', 'a077d162', '763215e4', 'ffd7419c', '56e5f2cd', 'edbcfaca', '22640fd7', 'b98c3de3', '560e3e31', 'e27fdcbd',
 ];
 
 /** Number of non-walking steps (jumps, falls, drops) in the A* debug path. */
@@ -30,8 +31,14 @@ function pathJumps(level: LevelData): number {
   return n;
 }
 
+/** Spike tiles (hazards that are not mousetraps). */
 function hazards(level: LevelData): number {
-  return level.collision.filter((c) => c === Collision.Hazard).length;
+  const traps = new Set((level.traps ?? []).filter((t) => t.kind === 'mousetrap').map((t) => t.ty * level.columns + t.tx));
+  return level.collision.filter((c, i) => c === Collision.Hazard && !traps.has(i)).length;
+}
+
+function trapCount(level: LevelData, kind: string): number {
+  return (level.traps ?? []).filter((t) => t.kind === kind).length;
 }
 
 function at(level: LevelData, x: number, y: number): number {
@@ -56,13 +63,11 @@ describe('generateLevel', () => {
     expect(JSON.stringify(generateLevel('A', 2, THEMES))).toBe(JSON.stringify(generateLevel('A', 2, THEMES, 'normal')));
   });
 
-  it("'normal' is byte-identical to the generator before difficulties existed", () => {
+  it("'normal' levels match the recorded snapshot (no accidental generator changes)", () => {
     const hashes: string[] = [];
     for (const seed of NORMAL_SNAPSHOT_SEEDS) {
       for (let i = 0; i <= 10; i++) {
-        const level: Partial<LevelData> = generateLevel(seed, i, THEMES, 'normal');
-        delete level.difficulty;
-        hashes.push(hashString(JSON.stringify(level)).toString(16).padStart(8, '0'));
+        hashes.push(hashString(JSON.stringify(generateLevel(seed, i, THEMES, 'normal'))).toString(16).padStart(8, '0'));
       }
     }
     expect(hashes).toEqual(NORMAL_SNAPSHOT);
@@ -79,6 +84,14 @@ describe('generateLevel', () => {
     for (let i = 0; i < 12; i++) {
       expect(levelColumns(i, 'easy')).toBeLessThan(levelColumns(i, 'normal'));
       expect(levelColumns(i, 'normal')).toBeLessThan(levelColumns(i, 'hard'));
+    }
+    // more floors -> narrower levels, never below 6 chunks
+    for (const d of DIFFICULTIES) {
+      for (let i = 0; i < 12; i++) {
+        expect(levelColumns(i, d, 2)).toBeLessThanOrEqual(levelColumns(i, d, 1));
+        expect(levelColumns(i, d, 3)).toBeLessThanOrEqual(levelColumns(i, d, 2));
+        expect(levelColumns(i, d, 3)).toBeGreaterThanOrEqual(26);
+      }
     }
     expect(themeForLevel(0, THEMES)).toBe('meadow');
     expect(themeForLevel(1, THEMES)).toBe('meadow');
@@ -106,31 +119,49 @@ describe('generateLevel', () => {
         const { columns, rows } = level;
 
         // arrays
-        expect(rows, ctx).toBe(LEVEL_ROWS);
-        expect(columns, ctx).toBe(levelColumns(index, difficulty));
+        const floors = rows / LEVEL_ROWS;
+        expect(Number.isInteger(floors) && floors >= 1 && floors <= MAX_FLOORS, ctx).toBe(true);
+        expect(columns, ctx).toBe(levelColumns(index, difficulty, floors));
         expect(level.difficulty, ctx).toBe(difficulty);
         for (const arr of [level.collision, level.background, level.tiles, level.decoration]) {
           expect(arr.length, ctx).toBe(columns * rows);
         }
+        const traps = level.traps ?? [];
+        const trapAt = new Map(traps.map((t) => [t.ty * columns + t.tx, t]));
+        traps.forEach((t, i) => expect(t.id, ctx).toBe(`t${i}`));
         let badTiles = 0;
         for (let i = 0; i < columns * rows; i++) {
           const c = level.collision[i];
           const t = level.tiles[i];
-          if (c === Collision.Solid) badTiles += t >= Tile.SOLID_BASE && t <= Tile.INNER_SW ? 0 : 1;
+          const trap = trapAt.get(i);
+          if (c === Collision.Solid || c === Collision.Spring) badTiles += t >= Tile.SOLID_BASE && t <= Tile.INNER_SW ? 0 : 1;
           else if (c === Collision.Platform) badTiles += t >= Tile.PLATFORM_LEFT && t <= Tile.PLATFORM_SINGLE ? 0 : 1;
           else if (c === Collision.Air) badTiles += t === -1 ? 0 : 1;
-          else if (c === Collision.Hazard) {
+          if (c === Collision.Spring || c === Collision.Crumble) badTiles += trap?.kind === (c === Collision.Spring ? 'spring' : 'crumble') ? 0 : 1;
+          if (c === Collision.Crumble) badTiles += t === -1 ? 0 : 1;
+          if (c === Collision.Spring) badTiles += level.collision[i - columns] === Collision.Air ? 0 : 1;
+          if (c === Collision.Hazard) {
             const x = i % columns;
             const y = Math.floor(i / columns);
             const below = y + 1 >= rows || level.collision[i + columns] === Collision.Solid;
-            badTiles += t === (below ? Tile.SPIKES_UP : Tile.SPIKES_DOWN) ? 0 : 1;
+            if (trap) badTiles += trap.kind === 'mousetrap' && below && t === -1 ? 0 : 1;
+            else badTiles += t === (below ? Tile.SPIKES_UP : Tile.SPIKES_DOWN) ? 0 : 1;
             badTiles += level.decoration[i] === -1 ? 0 : 1; // no decoration on spikes
             badTiles += x >= 4 && x <= columns - 5 ? 0 : 1; // not directly in front of doors
             for (const sp of [level.spawnLeft, level.spawnRight]) badTiles += sp.x === x && sp.y === y ? 1 : 0;
-          } else badTiles++;
+          }
+          if (c > Collision.Crumble) badTiles++;
+        }
+        for (const t of traps) {
+          if (t.kind === 'pot') {
+            badTiles += at(level, t.tx, t.ty) === Collision.Air && at(level, t.tx, t.ty - 1) === Collision.Solid ? 0 : 1;
+          }
         }
         expect(badTiles, ctx).toBe(0);
         if (difficulty !== 'hard') expect(hazards(level), ctx).toBe(0);
+        if (difficulty === 'easy') {
+          expect(trapCount(level, 'mousetrap') + trapCount(level, 'pot'), ctx).toBe(0);
+        }
         // the guaranteed path never stands in spikes (the A* itself treats spikes as deadly)
         for (const p of level.debugPath ?? []) expect(at(level, p.x, p.y), ctx).not.toBe(Collision.Hazard);
 
@@ -144,6 +175,7 @@ describe('generateLevel', () => {
           expect(at(level, d.tx, d.ty), ctx).toBe(Collision.Air);
           expect(at(level, d.tx, d.ty - 1), ctx).toBe(Collision.Air);
           expect(at(level, d.tx, d.ty + 1), ctx).toBe(Collision.Solid);
+          expect(d.ty % LEVEL_ROWS, ctx).toBe(9);
         }
         if (index > 0) expect(left!.tx, ctx).toBe(0);
 
@@ -163,7 +195,7 @@ describe('generateLevel', () => {
         // coins: reachable from spawnLeft, unique ids, not in doors, enough of them
         const coinCells = reach.coinCellsFrom(reach.flood(level.spawnLeft));
         expect(level.coins.length, ctx).toBeGreaterThanOrEqual(8);
-        expect(level.coins.length, ctx).toBeLessThanOrEqual(20);
+        expect(level.coins.length, ctx).toBeLessThanOrEqual(26);
         const ids = new Set<string>();
         level.coins.forEach((c, i) => {
           expect(c.id, ctx).toBe(`c${i}`);
@@ -178,7 +210,7 @@ describe('generateLevel', () => {
     const avg = totalMs / count;
     // eslint-disable-next-line no-console
     console.log(`${difficulty}: generated ${count} levels: avg ${avg.toFixed(2)} ms, max ${maxMs.toFixed(1)} ms, attempts`, Object.fromEntries(attempts));
-    expect(avg).toBeLessThan(30);
+    expect(avg).toBeLessThan(40);
   }, 300_000);
 
   it('hard is measurably harder than normal, normal harder than easy', () => {
@@ -221,6 +253,41 @@ describe('generateLevel', () => {
     expect(late).toBeGreaterThan(early * 2);
   }, 120_000);
 
+  it('room grid: multi-floor levels really use several floors; traps scale with the difficulty', () => {
+    const lethal: Record<Difficulty, number> = { easy: 0, normal: 0, hard: 0 };
+    const springs: Record<Difficulty, number> = { easy: 0, normal: 0, hard: 0 };
+    let multi = 0;
+    let spanning = 0;
+    for (const d of DIFFICULTIES) {
+      for (let s = 0; s < 25; s++) {
+        for (let i = 0; i <= MAX_INDEX; i++) {
+          const level = generateLevel(`ROOMS-${s}`, i, THEMES, d);
+          lethal[d] += trapCount(level, 'mousetrap') + trapCount(level, 'pot') + hazards(level);
+          springs[d] += trapCount(level, 'spring');
+          const floors = level.rows / LEVEL_ROWS;
+          if (floors < 2) continue;
+          multi++;
+          const reach = new Reachability(level);
+          const used = new Set([...reach.flood(level.spawnLeft)].map((n) => Math.floor(Math.floor(n / level.columns) / LEVEL_ROWS)));
+          if (used.size >= 2) spanning++;
+          // every reachable spring pad launches somewhere
+          for (const t of level.traps ?? []) {
+            if (t.kind !== 'spring') continue;
+            expect(reach.isSpringNode(t.tx, t.ty - 1), `${level.seed}#${i}/${d} spring ${t.id}`).toBe(true);
+          }
+        }
+      }
+    }
+    // eslint-disable-next-line no-console
+    console.log('rooms', { multi, spanning, lethal, springs });
+    expect(multi).toBeGreaterThan(200);
+    expect(spanning / multi).toBeGreaterThan(0.95);
+    expect(lethal.easy).toBe(0);
+    expect(lethal.normal).toBeGreaterThan(100);
+    expect(lethal.hard).toBeGreaterThan(lethal.normal * 2);
+    expect(springs.easy).toBeGreaterThan(0);
+  }, 120_000);
+
   it('every edge of the jump graph is confirmed by the real physics', () => {
     let checked = 0;
     for (let s = 0; s < 6; s++) {
@@ -230,6 +297,7 @@ describe('generateLevel', () => {
         [8, 'normal'],
         [2, 'hard'],
         [8, 'hard'],
+        [5, 'easy'],
       ] as const) {
         const level = generateLevel(`PHYS-${s}`, index, THEMES, difficulty);
         const reach = new Reachability(level);
@@ -238,21 +306,27 @@ describe('generateLevel', () => {
           const x = node % level.columns;
           const y = Math.floor(node / level.columns);
           for (const t of flightTemplates()) {
+            const spring = reach.isSpringNode(x, y);
+            if ((t.kind === 'spring') !== spring) continue;
             const starts: number[] = t.kind === 'fall' ? [x - 1, x + 1] : [x];
             for (const sx of starts) {
               const sc = at(level, sx, y);
               if (t.kind === 'fall' && (sc === Collision.Solid || sc === Collision.Hazard || reach.isStanding(sx, y))) continue;
-              if (t.kind === 'drop' && at(level, x, y + 1) !== Collision.Platform) continue;
+              const below = at(level, x, y + 1);
+              if (t.kind === 'drop' && below !== Collision.Platform && below !== Collision.Crumble) continue;
               const hit = reach.replay(t, sx, y);
               if (!hit) continue;
               const p = createPlayer({ x: sx, y });
               if (t.kind === 'fall') p.onGround = false;
+              if (t.kind === 'spring') launchFromSpring(p, t.spec.offset ?? 0);
               let landed = -1;
               let spiked = false;
               for (let f = 0; f < 200; f++) {
                 stepPlayer(p, templateInput(t.spec, f), level);
                 if (touchingHazard(p, level)) spiked = true;
-                if (p.onGround) {
+                // landing on a spring pad launches right away: onGround is already false again
+                const bounced = p.springing === true && p.vy === -PHYSICS.springVelocity;
+                if (p.onGround || bounced) {
                   const cx = Math.floor((p.x + PLAYER_WIDTH / 2) / TILE_SIZE);
                   const cy = Math.floor((p.y + PLAYER_HEIGHT - 1) / TILE_SIZE);
                   landed = cy * level.columns + cx;

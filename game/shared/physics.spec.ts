@@ -202,4 +202,142 @@ describe('jump model vs. real physics (simulation)', () => {
     expect(p.onGround).toBe(true);
     expect(p.y + PLAYER_HEIGHT).toBe((11 - maxRiseTiles) * TILE_SIZE);
   });
+
+  it('a spring pad launches the player ~6 tiles high, also without holding jump', () => {
+    const level = levelFromAscii([
+      '############',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#####T######',
+    ]);
+    const p = createPlayer({ x: 3, y: 10 });
+    let minY = p.y;
+    let launches = 0;
+    for (let f = 0; f < 90; f++) {
+      stepPlayer(p, input({ right: f < 20 }), level);
+      if (p.springing && p.vy === -PHYSICS.springVelocity) launches++;
+      minY = Math.min(minY, p.y);
+    }
+    expect(launches).toBeGreaterThanOrEqual(1);
+    const rise = 10 * TILE_SIZE + (TILE_SIZE - PLAYER_HEIGHT) - minY;
+    expect(rise).toBeGreaterThan(6 * TILE_SIZE);
+    // normal jump: ~3.4 tiles
+    expect(rise).toBeGreaterThan(1.7 * (PHYSICS.jumpVelocity ** 2 / (2 * PHYSICS.gravity)));
+  });
+
+  it('a spring pad is solid from the side and a jump press does not cut the launch', () => {
+    const level = levelFromAscii([
+      '############',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#.....T....#',
+      '#.....#....#',
+      '############',
+    ]);
+    const p = createPlayer({ x: 3, y: 10 });
+    run(p, level, 60, () => input({ right: true }));
+    expect(p.x + PLAYER_WIDTH).toBeLessThanOrEqual(6 * TILE_SIZE);
+    // jump onto it: launch, then pressing jump mid-air changes nothing
+    const q = createPlayer({ x: 6, y: 8 });
+    q.onGround = false;
+    let apex = q.y;
+    for (let f = 0; f < 80; f++) {
+      stepPlayer(q, input({ jumpPressed: f === 20, jump: f >= 20 && f < 22 }), level);
+      apex = Math.min(apex, q.y);
+    }
+    expect(9 * TILE_SIZE - PLAYER_HEIGHT - apex).toBeGreaterThan(5 * TILE_SIZE);
+  });
+
+  it('crumbling platforms carry the player like one-way platforms and can be dropped through', () => {
+    const level = levelFromAscii([
+      '############',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#...~~~....#',
+      '#..........#',
+      '#..........#',
+      '############',
+    ]);
+    const p = createPlayer({ x: 5, y: 4 });
+    p.onGround = false;
+    run(p, level, 60, () => NONE);
+    expect(p.onGround).toBe(true);
+    expect(p.y + PLAYER_HEIGHT).toBe(8 * TILE_SIZE);
+    run(p, level, 60, () => input({ down: true }));
+    expect(p.y + PLAYER_HEIGHT).toBe(11 * TILE_SIZE);
+    // and from below it is passable
+    run(p, level, 80, (f) => input({ jump: true, jumpPressed: f === 0 }));
+    expect(p.y + PLAYER_HEIGHT).toBe(8 * TILE_SIZE);
+  });
+
+  it('the jump model climbs a ladder of one-way platforms (3 rows apart) and uses springs', () => {
+    const ladder = levelFromAscii([
+      '############',
+      '#..........#',
+      '#..........#',
+      '#####==#####',
+      '####....####',
+      '#....==....#',
+      '#..........#',
+      '#..........#',
+      '#....==....#',
+      '#..........#',
+      '#..........#',
+      '############',
+    ]);
+    const r = new Reachability(ladder);
+    expect(r.findPath({ x: 2, y: 10 }, { x: 8, y: 2 }), 'ladder up').not.toBeNull();
+    expect(r.findPath({ x: 8, y: 2 }, { x: 2, y: 10 }), 'ladder down').not.toBeNull();
+
+    const spring = levelFromAscii([
+      '############',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#......#####',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '#..........#',
+      '############',
+    ]);
+    expect(new Reachability(spring).findPath({ x: 2, y: 10 }, { x: 9, y: 4 })).toBeNull();
+    const withPad = levelFromAscii(toRows(spring, { x: 5, y: 11 }));
+    expect(new Reachability(withPad).findPath({ x: 2, y: 10 }, { x: 9, y: 4 }), 'spring').not.toBeNull();
+  });
 });
+
+/** ASCII rows of a test level with a spring pad at `pad`. */
+function toRows(level: ReturnType<typeof levelFromAscii>, pad: { x: number; y: number }): string[] {
+  const rows: string[] = [];
+  for (let y = 0; y < level.rows; y++) {
+    let row = '';
+    for (let x = 0; x < level.columns; x++) {
+      const c = level.collision[y * level.columns + x];
+      row += x === pad.x && y === pad.y ? 'T' : c === Collision.Solid ? '#' : '.';
+    }
+    rows.push(row);
+  }
+  return rows;
+}

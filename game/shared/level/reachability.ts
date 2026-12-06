@@ -12,9 +12,14 @@
 // and a landing only counts when the tile under the hitbox centre carries the player.
 // Hazard (spike) tiles are deadly: touching one with the enlarged hitbox invalidates a template, and
 // nobody can stand in a hazard tile.
+// Spring pads are solid; a standing node above a spring has no walking/jumping edges, only 'spring'
+// templates (launch with PHYSICS.springVelocity, steered in the air, simulated from three start offsets
+// because walking onto the pad launches the player as soon as the hitbox centre is over it).
+// Crumbling platforms count as one-way platforms: they always come back, and collapsing under the
+// player is the same as dropping through (drop templates).
 
 import { Collision, InputState, LEVEL_ROWS, PLAYER_HEIGHT, PLAYER_WIDTH, Point, TILE_SIZE } from '../types';
-import { CollisionGrid, collisionAt, createPlayer, stepPlayer } from '../physics';
+import { CollisionGrid, collisionAt, createPlayer, PHYSICS, stepPlayer } from '../physics';
 
 const T = TILE_SIZE;
 const EPS = 1e-6;
@@ -23,6 +28,8 @@ const AIR: number = Collision.Air;
 const SOLID: number = Collision.Solid;
 const PLATFORM: number = Collision.Platform;
 const HAZARD: number = Collision.Hazard;
+const SPRING: number = Collision.Spring;
+const CRUMBLE: number = Collision.Crumble;
 /** Safety margin (px) around the hitbox for collision checks: humans don't start jumps pixel-perfect. */
 const MARGIN = 2;
 /** Coin cells must be passed within this distance (px, per axis) of the tile centre. */
@@ -54,7 +61,7 @@ interface Frame {
   t: number;
 }
 
-export type TemplateKind = 'jump' | 'fall' | 'drop';
+export type TemplateKind = 'jump' | 'fall' | 'drop' | 'spring';
 
 export interface Template {
   kind: TemplateKind;
@@ -70,11 +77,16 @@ export interface TemplateSpec {
   /** Frames before the direction is pressed, and for how long. */
   delay: number;
   move: number;
+  /** Horizontal start offset in px (spring templates only). */
+  offset?: number;
 }
 
 const DUMMY_COLS = 81;
-const DUMMY_ROWS = 40;
-const DUMMY_START = { x: 40, y: 6 };
+const DUMMY_ROWS = 64;
+/** High enough that a spring launch (~6.5 tiles) never touches the dummy world's top. */
+const DUMMY_START = { x: 40, y: 12 };
+/** Longest fall a template follows (drop shafts between floors are ~13 rows deep). */
+const MAX_FALL_ROWS = 2 * LEVEL_ROWS + 2;
 const MAX_FRAMES = 160;
 
 function simulate(spec: TemplateSpec): Template {
@@ -85,6 +97,7 @@ function simulate(spec: TemplateSpec): Template {
   };
   const p = createPlayer(DUMMY_START);
   if (spec.kind === 'fall') p.onGround = false;
+  if (spec.kind === 'spring') launchFromSpring(p, spec.offset ?? 0);
   const baseX = DUMMY_START.x * T;
   const baseY = DUMMY_START.y * T;
   const frames: Frame[] = [];
@@ -141,9 +154,18 @@ function simulate(spec: TemplateSpec): Template {
       last = frame;
       if (nearCentre) lastCoin = coinKey;
     }
-    if (ry > (LEVEL_ROWS + 1) * T || Math.abs(rx) > 30 * T) break;
+    if (ry > MAX_FALL_ROWS * T || Math.abs(rx) > 30 * T) break;
   }
   return { kind: spec.kind, spec, frames };
+}
+
+/** Player state right after a spring launched it (used by the templates and the physics tests). */
+export function launchFromSpring(p: { x: number; vy: number; onGround: boolean; springing?: boolean; coyote: number }, offset: number): void {
+  p.x += offset;
+  p.vy = -PHYSICS.springVelocity;
+  p.onGround = false;
+  p.springing = true;
+  p.coyote = 0;
 }
 
 /** Input of a template in frame f (also used by tests to replay templates with the real physics). */
@@ -186,6 +208,11 @@ export function flightTemplates(): readonly Template[] {
     for (const dir of [-1, 1] as const)
       for (const delay of [0, 8]) for (const move of moves) specs.push({ kind, dir, hold: 0, delay, move });
   }
+  for (const offset of [0, -8, 8]) {
+    specs.push({ kind: 'spring', dir: 0, hold: 0, delay: 0, move: 0, offset });
+    for (const dir of [-1, 1] as const)
+      for (const delay of [0, 12, 24]) for (const move of [10, MAX_FRAMES]) specs.push({ kind: 'spring', dir, hold: 0, delay, move, offset });
+  }
   const seen = new Set<string>();
   const out: Template[] = [];
   for (const spec of specs) {
@@ -215,7 +242,7 @@ let trieCache: Record<TemplateKind, TrieNode[]> | null = null;
 
 function templateTries(): Record<TemplateKind, TrieNode[]> {
   if (trieCache) return trieCache;
-  const roots: Record<TemplateKind, TrieNode[]> = { jump: [], fall: [], drop: [] };
+  const roots: Record<TemplateKind, TrieNode[]> = { jump: [], fall: [], drop: [], spring: [] };
   const ids = new Map<TrieNode[], Map<string, TrieNode>>();
   flightTemplates().forEach((t, ti) => {
     let level = roots[t.kind];
@@ -344,24 +371,31 @@ export class Reachability {
     this.coinCells = new Array(this.cols * this.rows);
   }
 
+  /** Collision value as the jump model sees it (crumbling platforms are platforms). */
   private cell(x: number, y: number): number {
     if (!this.bottomIsFloor && y >= this.rows && x >= 0 && x < this.cols) return AIR;
-    return collisionAt(this.grid, x, y);
+    const c = collisionAt(this.grid, x, y);
+    return c === CRUMBLE ? PLATFORM : c;
   }
 
   isStanding(x: number, y: number): boolean {
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return false;
     const here = this.cell(x, y);
-    if (here === SOLID || here === HAZARD) return false;
+    if (here === SOLID || here === HAZARD || here === SPRING) return false;
     const below = this.cell(x, y + 1);
-    return below === SOLID || below === PLATFORM;
+    return below === SOLID || below === PLATFORM || below === SPRING;
+  }
+
+  /** True if (x, y) is a standing node on a spring pad (the player is launched immediately). */
+  isSpringNode(x: number, y: number): boolean {
+    return this.isStanding(x, y) && this.cell(x, y + 1) === SPRING;
   }
 
   private clear(x0: number, x1: number, y0: number, y1: number): boolean {
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const c = this.cell(x, y);
-        if (c === SOLID || c === HAZARD) return false;
+        if (c === SOLID || c === HAZARD || c === SPRING) return false;
       }
     }
     return true;
@@ -376,7 +410,7 @@ export class Reachability {
       const row = sy + f.row;
       if (!this.clear(sx + f.minCx, sx + f.maxCx, sy + f.landMinCy, row - 1)) return -1;
       const support = this.cell(sx + f.centerCx, row);
-      if (support === SOLID || (support === PLATFORM && !f.down)) {
+      if (support === SOLID || support === SPRING || (support === PLATFORM && !f.down)) {
         const lx = sx + f.centerCx;
         const ly = row - 1;
         if (lx < 0 || ly < 0 || lx >= this.cols || ly >= this.rows) return -1;
@@ -385,7 +419,7 @@ export class Reachability {
       // something carries an edge of the hitbox but not its centre: physics would land, we don't model it
       for (let x = sx + f.realMinCx; x <= sx + f.realMaxCx; x++) {
         const c = this.cell(x, row);
-        if (c === SOLID || (c === PLATFORM && !f.down)) return -1;
+        if (c === SOLID || c === SPRING || (c === PLATFORM && !f.down)) return -1;
       }
     }
     if (sy + f.maxCy >= this.rows + 1) return -1; // fell out of the synthetic test level
@@ -455,8 +489,14 @@ export class Reachability {
     const found: number[][] = [];
     const tries = templateTries();
     const onPlatform = this.cell(x, y + 1) === PLATFORM;
+    const landing = (target: number, cost: number, order: number): void => {
+      if (target !== node) found.push([2e4 + order, target, cost]);
+    };
 
-    for (let side = 0; side < 2; side++) {
+    if (this.cell(x, y + 1) === SPRING) {
+      // no walking or jumping on a spring pad: it launches the player right away
+      this.walk(tries.spring, x, y, stack, coins, landing);
+    } else for (let side = 0; side < 2; side++) {
       const nx = x + (side === 0 ? -1 : 1);
       const c = this.cell(nx, y);
       if (nx < 0 || nx >= this.cols || c === SOLID || c === HAZARD) continue;
@@ -468,11 +508,10 @@ export class Reachability {
         });
       }
     }
-    const landing = (target: number, cost: number, order: number): void => {
-      if (target !== node) found.push([2e4 + order, target, cost]);
-    };
-    this.walk(tries.jump, x, y, stack, coins, landing);
-    if (onPlatform) this.walk(tries.drop, x, y, stack, coins, landing);
+    if (this.cell(x, y + 1) !== SPRING) {
+      this.walk(tries.jump, x, y, stack, coins, landing);
+      if (onPlatform) this.walk(tries.drop, x, y, stack, coins, landing);
+    }
 
     found.sort((a, b) => a[0] - b[0]);
     for (const [, target, cost] of found) {

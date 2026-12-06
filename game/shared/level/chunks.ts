@@ -6,7 +6,12 @@
 // heights, ceilings and platforms continue seamlessly across chunk borders. Platform rows are placed so
 // that every level is at most 3 tiles above the next lower one (the jump model allows 3).
 //
-//   '#' solid   '.' air   '=' one-way platform
+//   '#' solid   '.' air   '=' one-way platform   '$' air + preferred coin spot ("treasure")
+//
+// Multi-floor levels (rooms.ts) stack floors of three bands: [top, middle, bottom] x floors. The bottom
+// band of a floor sits on the top band of the floor below, so a floor below starts with a ceiling
+// (or a shaft opening). Vertical connections (ladders of one-way platforms, drop shafts) and walls are
+// pinned by the room plan using the `pinOnly` chunks below.
 
 export const CHUNK_SIZE = 4;
 
@@ -17,7 +22,23 @@ export const enum Band {
 }
 export const BAND_COUNT = 3;
 
-export type ChunkTag = 'air' | 'flat' | 'step' | 'step2' | 'pit' | 'platform' | 'hill' | 'ceiling';
+export type ChunkTag =
+  | 'air'
+  | 'flat'
+  | 'step'
+  | 'step2'
+  | 'pit'
+  | 'platform'
+  | 'hill'
+  | 'ceiling'
+  /** solid rock masses (walls between rooms, thick ceilings) */
+  | 'rock'
+  /** corridors: a ceiling in the middle band below rock */
+  | 'tunnel'
+  /** dead ends / pockets with preferred coin spots */
+  | 'treasure'
+  /** ladders, hatches and shafts between floors (pin only) */
+  | 'shaft';
 
 export interface ChunkDef {
   id: string;
@@ -26,8 +47,10 @@ export interface ChunkDef {
   weight: number;
   tag: ChunkTag;
   rows: readonly string[];
-  /** Only used on difficulty 'hard' (weight 0 otherwise). Appended at the end so 'normal' stays byte-identical. */
+  /** Only used on difficulty 'hard' (weight 0 otherwise). */
   hardOnly?: boolean;
+  /** Never chosen freely: only where the room plan pins it (ladders, hatches, shafts). */
+  pinOnly?: boolean;
 }
 
 export interface Chunk extends ChunkDef {
@@ -103,20 +126,57 @@ export const CHUNK_DEFS: readonly ChunkDef[] = [
   { id: 'ceil3', band: T, weight: 0.6, tag: 'ceiling', rows: ['####', '####', '####', '....'], hardOnly: true },
   { id: 'ceil3L', band: T, weight: 0.4, tag: 'ceiling', rows: ['####', '..##', '..##', '....'], hardOnly: true },
   { id: 'ceil3R', band: T, weight: 0.4, tag: 'ceiling', rows: ['####', '##..', '##..', '....'], hardOnly: true },
+
+  // ---------------------------------------------------------------- rock masses and corridors ("Gänge")
+  { id: 'rock', band: T, weight: 0.5, tag: 'rock', rows: ['####', '####', '####', '####'] },
+  { id: 'rockL', band: T, weight: 0.3, tag: 'rock', rows: ['..##', '..##', '..##', '..##'] },
+  { id: 'rockR', band: T, weight: 0.3, tag: 'rock', rows: ['##..', '##..', '##..', '##..'] },
+  { id: 'rockL2', band: T, weight: 0.4, tag: 'rock', rows: ['####', '..##', '..##', '..##'] },
+  { id: 'rockR2', band: T, weight: 0.4, tag: 'rock', rows: ['####', '##..', '##..', '##..'] },
+  { id: 'tunnel', band: M, weight: 0.8, tag: 'tunnel', rows: ['####', '....', '....', '....'] },
+  { id: 'tunnelL', band: M, weight: 0.5, tag: 'tunnel', rows: ['..##', '....', '....', '....'] },
+  { id: 'tunnelR', band: M, weight: 0.5, tag: 'tunnel', rows: ['##..', '....', '....', '....'] },
+  { id: 'rockM', band: M, weight: 0.5, tag: 'rock', rows: ['####', '####', '####', '####'] },
+  { id: 'rockMEdgeL', band: M, weight: 0.3, tag: 'rock', rows: ['..##', '..##', '..##', '..##'] },
+  { id: 'rockMEdgeR', band: M, weight: 0.3, tag: 'rock', rows: ['##..', '##..', '##..', '##..'] },
+
+  // ---------------------------------------------------------------- dead ends with coins ("Sackgassen")
+  { id: 'treasurePit', band: B, weight: 0.4, tag: 'treasure', rows: ['....', '#..#', '#$$#', '####'] },
+  { id: 'treasureDip', band: B, weight: 0.4, tag: 'treasure', rows: ['....', '....', '#$$#', '####'] },
+  { id: 'tunnelCoin', band: M, weight: 0.4, tag: 'treasure', rows: ['####', '....', '.$$.', '....'] },
+  { id: 'nook', band: T, weight: 0.3, tag: 'treasure', rows: ['####', '....', '.$$.', '.==.'] },
+
+  // ---------------------------------------------------------------- floor connections (pinned by rooms.ts)
+  // hatch: one-way platform in a hole of the ground; press down to drop to the floor below
+  { id: 'hatch', band: B, weight: 1, tag: 'shaft', rows: ['....', '....', '#==#', '#..#'], pinOnly: true },
+  // top band of the floor below a hatch, then a ladder of one-way platforms every 3 rows
+  { id: 'hatchT', band: T, weight: 1, tag: 'shaft', rows: ['#..#', '.==.', '....', '....'], pinOnly: true },
+  { id: 'ladderM', band: M, weight: 1, tag: 'shaft', rows: ['.==.', '....', '....', '.==.'], pinOnly: true },
+  // drop shaft: one-way connection down (no way back up through it)
+  { id: 'dropShaft', band: B, weight: 1, tag: 'shaft', rows: ['....', '....', '#..#', '#..#'], pinOnly: true },
+  { id: 'shaftT', band: T, weight: 1, tag: 'shaft', rows: ['#..#', '....', '....', '....'], pinOnly: true },
+  // wall between two rooms: a 2 tile wide pillar from the ceiling (or the level top) down to the ground
+  { id: 'wallT', band: T, weight: 1, tag: 'rock', rows: ['.##.', '.##.', '.##.', '.##.'], pinOnly: true },
+  { id: 'wallT2', band: T, weight: 1, tag: 'rock', rows: ['####', '.##.', '.##.', '.##.'], pinOnly: true },
+  { id: 'wallM', band: M, weight: 1, tag: 'rock', rows: ['.##.', '.##.', '.##.', '.##.'], pinOnly: true },
+  { id: 'wallB', band: B, weight: 1, tag: 'rock', rows: ['.##.', '.##.', '####', '####'], pinOnly: true },
 ];
 
+/** Characters that count as air in sockets. */
+const AIRISH = /[$]/g;
+
 function column(rows: readonly string[], x: number): string {
-  return rows.map((r) => r[x]).join('');
+  return rows.map((r) => r[x]).join('').replace(AIRISH, '.');
 }
 
 function toChunk(def: ChunkDef): Chunk {
-  if (def.rows.length !== CHUNK_SIZE || def.rows.some((r) => r.length !== CHUNK_SIZE || /[^#.=]/.test(r))) {
-    throw new Error(`chunk ${def.id}: must be ${CHUNK_SIZE}x${CHUNK_SIZE} of '#', '.', '='`);
+  if (def.rows.length !== CHUNK_SIZE || def.rows.some((r) => r.length !== CHUNK_SIZE || /[^#.=$]/.test(r))) {
+    throw new Error(`chunk ${def.id}: must be ${CHUNK_SIZE}x${CHUNK_SIZE} of '#', '.', '=', '$'`);
   }
   return {
     ...def,
-    north: def.rows[0],
-    south: def.rows[CHUNK_SIZE - 1],
+    north: def.rows[0].replace(AIRISH, '.'),
+    south: def.rows[CHUNK_SIZE - 1].replace(AIRISH, '.'),
     west: column(def.rows, 0),
     east: column(def.rows, CHUNK_SIZE - 1),
   };
@@ -136,9 +196,10 @@ export function fitsHorizontally(a: Chunk, b: Chunk): boolean {
 }
 
 /**
- * a is directly above b (a in band n, b in band n + 1). One-way platforms don't need vertical
- * continuity, so '=' counts as air here.
+ * a is directly above b (a in band n, b in band n + 1, or a in the bottom band of a floor and b in the
+ * top band of the floor below). One-way platforms don't need vertical continuity, so '=' counts as air here.
  */
 export function fitsVertically(a: Chunk, b: Chunk): boolean {
-  return b.band === a.band + 1 && a.south.replace(/=/g, '.') === b.north.replace(/=/g, '.');
+  const stacked = b.band === a.band + 1 || (a.band === Band.Bottom && b.band === Band.Top);
+  return stacked && a.south.replace(/=/g, '.') === b.north.replace(/=/g, '.');
 }

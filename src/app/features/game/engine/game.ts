@@ -14,6 +14,7 @@ import {
   touchingHazard,
   stepPlayer,
   touchingDoor,
+  TrapRuntime,
   type AnimationName,
   type Difficulty,
   type LevelData,
@@ -65,6 +66,8 @@ export interface DebugInfo {
   onGround: boolean;
   level: number;
   columns: number;
+  rows: number;
+  traps: number;
   attempts: number;
   genMs: number;
   coins: number;
@@ -141,6 +144,8 @@ export class Game {
 
   private levelIndex = 0;
   private level!: LevelData;
+  /** Local trap state of the current level (crumbling platforms, pots, ...); its grid is what the player collides with. */
+  private traps!: TrapRuntime;
   private player!: PlayerState;
   private prev: Point = { x: 0, y: 0 };
   private entrySpawn: Point = { x: 0, y: 0 };
@@ -259,6 +264,7 @@ export class Game {
   private enterLevel(index: number, arriveFrom: 'left' | 'right'): void {
     this.levelIndex = index;
     this.level = this.getLevel(index);
+    this.traps = new TrapRuntime(this.level);
     this.entrySpawn = arriveFrom === 'left' ? this.level.spawnLeft : this.level.spawnRight;
     this.spawnPlayer();
     this.particles.clear();
@@ -331,9 +337,16 @@ export class Game {
     this.prev = { x: p.x, y: p.y };
     const wasOnGround = p.onGround;
     const prevVy = p.vy;
-    stepPlayer(p, input, this.level);
+    stepPlayer(p, input, this.traps.grid);
+    const ev = this.traps.step(p);
 
-    if (wasOnGround && !p.onGround && p.vy < 0) this.opts.audio.jump();
+    if (ev.sprung) {
+      this.opts.audio.spring();
+      this.particles.dust(p.x + PLAYER_WIDTH / 2, p.y + PLAYER_HEIGHT, '#fde68a');
+    } else if (wasOnGround && !p.onGround && p.vy < 0) this.opts.audio.jump();
+    if (ev.crumbled) this.opts.audio.crumble();
+    if (ev.potFell) this.opts.audio.potFall();
+    if (ev.potBroke) this.opts.audio.potBreak();
     if (!wasOnGround && p.onGround && prevVy > 2.5) this.particles.dust(p.x + PLAYER_WIDTH / 2, p.y + PLAYER_HEIGHT);
 
     // Fell out of the world → back to the entry point.
@@ -343,7 +356,7 @@ export class Game {
     }
 
     if (this.invulnerable > 0) this.invulnerable--;
-    else if (touchingHazard(p, this.level)) {
+    else if (ev.hit || touchingHazard(p, this.traps.grid)) {
       this.hitHazard();
       return;
     }
@@ -373,7 +386,7 @@ export class Game {
     this.opts.net?.sendState(this.netState());
   }
 
-  /** Spikes: short hit effect, back to the entry spawn, ~0.5 s invulnerable. Coins stay collected. */
+  /** Spikes, mousetraps, falling pots: short hit effect, back to the entry spawn, ~0.5 s invulnerable. Coins stay collected. */
   private hitHazard(): void {
     const p = this.player;
     this.particles.hit(p.x + PLAYER_WIDTH / 2, p.y + PLAYER_HEIGHT / 2);
@@ -474,6 +487,7 @@ export class Game {
 
     this.renderer.render({
       level: this.level,
+      traps: this.traps.sprites(),
       camera: this.camera,
       time,
       collected: this.collectedSet(this.levelIndex),
@@ -500,6 +514,8 @@ export class Game {
           onGround: p.onGround,
           level: this.levelIndex,
           columns: this.level.columns,
+          rows: this.level.rows,
+          traps: this.level.traps?.length ?? 0,
           attempts: this.level.attempts,
           genMs: Math.round((this.genTimes.get(this.levelIndex) ?? 0) * 10) / 10,
           coins: this.level.coins.length,
