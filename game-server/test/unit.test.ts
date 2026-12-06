@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEMES, loadConfig, resolveThemes } from '../src/config';
 import { LevelCache } from '../src/levels';
-import { normalizeRoomCode, parseClientMsg, sanitizeCharacter, sanitizeName } from '../src/validate';
+import { normalizeRoomCode, parseClientMsg, sanitizeCharacter, sanitizeDifficulty, sanitizeName } from '../src/validate';
 import { fakeCore } from './helpers';
 
 describe('validate', () => {
@@ -28,6 +28,9 @@ describe('validate', () => {
     expect(sanitizeName('😺'.repeat(20))).toBe('😺'.repeat(16));
     expect(sanitizeCharacter('cat-2')).toBe('cat-2');
     expect(sanitizeCharacter('Cat2')).toBe('cat1');
+    expect(sanitizeDifficulty('hard')).toBe('hard');
+    expect(sanitizeDifficulty('HARD')).toBe('normal');
+    expect(sanitizeDifficulty(undefined)).toBe('normal');
     expect(normalizeRoomCode(' ab2c ')).toBe('AB2C');
     expect(normalizeRoomCode('AB0C')).toBeNull(); // 0 not in alphabet
     expect(normalizeRoomCode('ABCDE')).toBeNull();
@@ -37,7 +40,7 @@ describe('validate', () => {
 describe('LevelCache', () => {
   it('caches and evicts least recently used levels', () => {
     const core = fakeCore();
-    const cache = new LevelCache(core, 'S', DEFAULT_THEMES, 3);
+    const cache = new LevelCache(core, 'S', DEFAULT_THEMES, 3, 'hard');
     cache.get(0); cache.get(1); cache.get(2);
     cache.get(0); // 0 is now most recent
     cache.get(3); // evicts 1
@@ -47,6 +50,7 @@ describe('LevelCache', () => {
     expect(core.generated).toBe(4);
     cache.get(1);
     expect(core.generated).toBe(5);
+    expect(core.calls.every((c) => c.difficulty === 'hard')).toBe(true);
   });
 });
 

@@ -8,9 +8,12 @@ export {
   PLAYER_WIDTH,
   PLAYER_HEIGHT,
   COIN_PICKUP_RADIUS,
+  DIFFICULTIES,
+  DEFAULT_DIFFICULTY,
 } from '../../game/shared/types';
 export type {
   AnimationName,
+  Difficulty,
   CoinSpawn,
   LevelData,
   Point,

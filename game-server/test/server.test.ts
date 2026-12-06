@@ -5,6 +5,7 @@ import { connect, hello, sleep, startServer, type TestClient } from './helpers';
 
 let server: GameServer;
 let port: number;
+let core: Awaited<ReturnType<typeof startServer>>['core'];
 let clients: TestClient[] = [];
 
 async function client(opts?: Parameters<typeof connect>[1]): Promise<TestClient> {
@@ -25,7 +26,7 @@ const state = (x: number, y: number, level = 0, extra: Record<string, unknown> =
 });
 
 beforeEach(async () => {
-  ({ server, port } = await startServer());
+  ({ server, port, core } = await startServer());
 });
 
 afterEach(async () => {
@@ -124,6 +125,31 @@ describe('rooms', () => {
     c.close();
     await sleep(1600);
     expect(server.stats().rooms).toBe(0);
+  });
+});
+
+describe('difficulty', () => {
+  it('stores the creator\'s difficulty; joiners get it in welcome', async () => {
+    const { welcome } = await createRoom({ difficulty: 'hard' });
+    expect(welcome.difficulty).toBe('hard');
+    const b = await client();
+    b.send(hello({ room: welcome.room, difficulty: 'easy' })); // ignored for joiners
+    expect((await b.next('welcome')).difficulty).toBe('hard');
+    const res = (await (await fetch(`http://127.0.0.1:${port}/health`)).json()) as Record<string, unknown>;
+    expect(res['roomsByDifficulty']).toEqual({ easy: 0, normal: 0, hard: 1 });
+  });
+
+  it('defaults to normal for missing or invalid values', async () => {
+    expect((await createRoom()).welcome.difficulty).toBe('normal');
+    expect((await createRoom({ difficulty: 'nightmare' })).welcome.difficulty).toBe('normal');
+    expect((await createRoom({ difficulty: 3 })).welcome.difficulty).toBe('normal');
+  });
+
+  it('generates levels with the room difficulty', async () => {
+    const { c } = await createRoom({ difficulty: 'easy', seed: 'abc' });
+    c.send(state(40, 100, 1));
+    await c.next('snapshot', (m) => m.players[0].level === 1);
+    expect(core.calls.map((x) => [x.seed, x.index, x.difficulty])).toEqual([['ABC', 0, 'easy'], ['ABC', 1, 'easy']]);
   });
 });
 

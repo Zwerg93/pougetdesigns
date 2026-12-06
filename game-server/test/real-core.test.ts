@@ -18,6 +18,8 @@ describe.skipIf(!coreReady)('real core integration', () => {
       const at = { x: coin.tx * 20 + 3, y: coin.ty * 20 + 3 }; // hitbox centred on the coin
       expect(realCore.canCollect(at, coin)).toBe(true);
     }
+    // difficulty is part of the world identity
+    expect(realCore.generateLevel(seed, 1, DEFAULT_THEMES, 'hard').difficulty).toBe('hard');
     // deterministic
     expect(JSON.stringify(realCore.generateLevel(seed, 1, DEFAULT_THEMES))).toBe(JSON.stringify(level));
   });

@@ -1,5 +1,5 @@
-import { MAX_NAME_LENGTH, ROOM_CODE_ALPHABET } from './shared';
-import type { AnimationName, ClientMsg } from './shared';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, MAX_NAME_LENGTH, ROOM_CODE_ALPHABET } from './shared';
+import type { AnimationName, ClientMsg, Difficulty } from './shared';
 
 export const ANIMATIONS: ReadonlySet<string> = new Set<AnimationName>([
   'idle-left', 'idle-right', 'run-left', 'run-right', 'jump-left', 'jump-right', 'fall-left', 'fall-right',
@@ -32,6 +32,11 @@ export function sanitizeName(raw: unknown): string {
 /** Character ids: only [a-z0-9-], 1..32 chars. Anything else falls back to the default cat. */
 export function sanitizeCharacter(raw: unknown): string {
   return typeof raw === 'string' && /^[a-z0-9-]{1,32}$/.test(raw) ? raw : DEFAULT_CHARACTER;
+}
+
+/** Valid difficulty or the default ('normal') for anything else. */
+export function sanitizeDifficulty(raw: unknown): Difficulty {
+  return typeof raw === 'string' && (DIFFICULTIES as readonly string[]).includes(raw) ? (raw as Difficulty) : DEFAULT_DIFFICULTY;
 }
 
 /** Normalised room code (uppercase, trimmed) or null if it cannot be a valid code. */
@@ -67,6 +72,7 @@ export function parseClientMsg(data: string): ClientMsg | null {
         v: msg['v'],
         name: sanitizeName(msg['name']),
         character: sanitizeCharacter(msg['character']),
+        difficulty: sanitizeDifficulty(msg['difficulty']),
         ...(typeof room === 'string' && room.trim() !== '' ? { room } : {}),
         ...(typeof seed === 'string' ? { seed: seed.slice(0, 64) } : {}),
       };

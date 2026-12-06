@@ -3,19 +3,22 @@ import { DEFAULT_ALLOWED_ORIGINS, DEFAULT_THEMES, type ServerConfig } from '../s
 import type { GameCore } from '../src/core';
 import { createGameServer, type GameServer } from '../src/server';
 import { COIN_PICKUP_RADIUS, LEVEL_ROWS, PLAYER_HEIGHT, PLAYER_WIDTH, TILE_SIZE } from '../src/shared';
-import type { CoinSpawn, LevelData, Point, ServerMsg } from '../src/shared';
+import type { CoinSpawn, Difficulty, LevelData, Point, ServerMsg } from '../src/shared';
 
 /** Deterministic stand-in for the shared core (generator/physics are developed separately). */
-export function fakeCore(): GameCore & { generated: number } {
+export function fakeCore(): GameCore & { generated: number; calls: { seed: string; index: number; difficulty: Difficulty | undefined }[] } {
   const core = {
     generated: 0,
-    generateLevel(seed: string, index: number, themeIds: readonly string[]): LevelData {
+    calls: [] as { seed: string; index: number; difficulty: Difficulty | undefined }[],
+    generateLevel(seed: string, index: number, themeIds: readonly string[], difficulty?: Difficulty): LevelData {
       core.generated += 1;
+      core.calls.push({ seed, index, difficulty });
       const columns = 32 + Math.min(index, 32);
       const n = columns * LEVEL_ROWS;
       return {
         seed,
         index,
+        difficulty: difficulty ?? 'normal',
         themeId: themeIds[index % themeIds.length],
         columns,
         rows: LEVEL_ROWS,

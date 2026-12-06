@@ -56,14 +56,16 @@ Die verwendete Liste steht im Start-Log (`themes`, `themeSource`) und in `GET /h
 
 ## HTTP
 
-`GET /health` → `200 {"ok":true,"rooms":1,"players":2,"connections":2,"uptime":123,"version":"1.0.0","protocol":1,"themes":[...]}`
+`GET /health` → `200 {"ok":true,"rooms":1,"roomsByDifficulty":{"easy":0,"normal":1,"hard":0},"players":2,"connections":2,"uptime":123,"version":"1.0.0","protocol":1,"themes":[...]}`
 
 ## Protokoll (Kurzfassung, verbindlich ist `game/shared/protocol.ts`)
 
 JSON-Textframes, jede Nachricht hat `t`.
 
 Client → Server
-- `hello {v, name, character, room?, seed?}` – erste Nachricht. Ohne `room`: neuer Raum mit
+- `hello {v, name, character, room?, seed?, difficulty?}` – erste Nachricht. `difficulty`
+  (`easy|normal|hard`) gilt nur beim Erstellen; ungültig/fehlend ⇒ `normal`. Joiner bekommen die
+  Raum-Schwierigkeit in `welcome`. Ohne `room`: neuer Raum mit
   `normalizeSeed(seed)` bzw. `randomSeed()`. Mit `room`: beitreten (Groß-/Kleinschreibung egal).
   Bei `room-not-found`/`room-full` bleibt die Verbindung offen, es darf ein neues `hello` folgen.
   Falsche Version ⇒ `error version` und Verbindung wird geschlossen (4001).
@@ -74,7 +76,7 @@ Client → Server
 - `ping {ts}` → `pong {ts}`.
 
 Server → Client
-- `welcome {you, room, seed, players, collected}`
+- `welcome {you, room, seed, difficulty, players, collected}`
 - `joined {player}`, `left {id}`
 - `snapshot {players}` – 15 Hz, aber nur bei Änderungen, sonst ca. 1×/s.
 - `coin {level, coinId, by, coins}` an alle, oder `coin-rejected {level, coinId}` an den Sammler.
@@ -83,7 +85,7 @@ Server → Client
 ### Münzen
 
 Serverseitig autoritativ: Der Server erzeugt die Level des Raums mit
-`generateLevel(seed, index, themeIds)` (LRU-Cache pro Raum). Eine Münze wird akzeptiert, wenn
+`generateLevel(seed, index, themeIds, difficulty)` (LRU-Cache pro Raum, Key `difficulty:index`). Eine Münze wird akzeptiert, wenn
 sie im Level existiert, noch nicht eingesammelt ist, der Spieler laut letztem `state` im selben
 Level ist und `canCollect` an der zuletzt gemeldeten Position gilt – wobei die Position um bis zu
 1,5 Tiles (30 px) Richtung Münze verschoben werden darf (Latenz-Toleranz).

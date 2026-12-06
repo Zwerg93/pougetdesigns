@@ -7,7 +7,7 @@ import type { ServerConfig } from './config';
 import type { GameCore } from './core';
 import { silentLogger, type Logger } from './log';
 import { Room } from './room';
-import { NET_TICK_HZ, PROTOCOL_VERSION, ROOM_CODE_ALPHABET } from './shared';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, NET_TICK_HZ, PROTOCOL_VERSION, ROOM_CODE_ALPHABET } from './shared';
 import type { ErrorMsg, ServerMsg } from './shared';
 import { normalizeRoomCode, parseClientMsg } from './validate';
 
@@ -64,6 +64,12 @@ export function createGameServer({ config, core, log = silentLogger }: GameServe
     return n;
   };
 
+  const roomsByDifficulty = (): Record<string, number> => {
+    const out: Record<string, number> = Object.fromEntries(DIFFICULTIES.map((d) => [d, 0]));
+    for (const r of rooms.values()) out[r.difficulty] = (out[r.difficulty] ?? 0) + 1;
+    return out;
+  };
+
   // ---- HTTP -----------------------------------------------------------------
   const http: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const path = (req.url ?? '/').split('?')[0];
@@ -71,6 +77,7 @@ export function createGameServer({ config, core, log = silentLogger }: GameServe
       const body = JSON.stringify({
         ok: true,
         rooms: rooms.size,
+        roomsByDifficulty: roomsByDifficulty(),
         players: playerCount(),
         connections: conns.size,
         uptime: Math.round((Date.now() - startedAt) / 1000),
@@ -206,9 +213,10 @@ export function createGameServer({ config, core, log = silentLogger }: GameServe
       } else {
         if (rooms.size >= config.maxRooms) return sendError(conn, 'room-full', 'Server ist voll');
         const seed = msg.seed !== undefined ? core.normalizeSeed(msg.seed) : core.randomSeed();
-        room = new Room({ code: newRoomCode(), seed, core, themeIds: config.themeIds, levelCacheSize: config.levelCacheSize });
+        const difficulty = msg.difficulty ?? DEFAULT_DIFFICULTY;
+        room = new Room({ code: newRoomCode(), seed, difficulty, core, themeIds: config.themeIds, levelCacheSize: config.levelCacheSize });
         rooms.set(room.code, room);
-        log('info', 'room created', { room: room.code, seed, rooms: rooms.size });
+        log('info', 'room created', { room: room.code, seed, difficulty, rooms: rooms.size });
       }
       try {
         room.join({ id: conn.id, send: (d) => conn.ws.readyState === WebSocket.OPEN && conn.ws.send(d) }, msg.name, msg.character);

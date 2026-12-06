@@ -7,7 +7,7 @@ import {
   PLAYER_WIDTH,
   TILE_SIZE,
 } from './shared';
-import type { CoinSpawn, CollectMsg, LevelData, NetPlayer, Point, ServerMsg, StateMsg } from './shared';
+import type { CoinSpawn, CollectMsg, Difficulty, LevelData, NetPlayer, Point, ServerMsg, StateMsg } from './shared';
 
 /** Latency tolerance for coin pickups: the reported position may lag behind by this many px. */
 export const COLLECT_TOLERANCE_PX = 1.5 * TILE_SIZE;
@@ -31,6 +31,7 @@ interface Member {
 export interface RoomOptions {
   code: string;
   seed: string;
+  difficulty: Difficulty;
   core: GameCore;
   themeIds: readonly string[];
   levelCacheSize: number;
@@ -42,6 +43,7 @@ export type StateResult = 'ok' | 'invalid' | 'throttled';
 export class Room {
   readonly code: string;
   readonly seed: string;
+  readonly difficulty: Difficulty;
   private readonly core: GameCore;
   private readonly levels: LevelCache;
   private readonly members = new Map<string, Member>();
@@ -55,9 +57,10 @@ export class Room {
   constructor(opts: RoomOptions) {
     this.code = opts.code;
     this.seed = opts.seed;
+    this.difficulty = opts.difficulty;
     this.core = opts.core;
     this.now = opts.now ?? Date.now;
-    this.levels = new LevelCache(opts.core, opts.seed, opts.themeIds, opts.levelCacheSize);
+    this.levels = new LevelCache(opts.core, opts.seed, opts.themeIds, opts.levelCacheSize, opts.difficulty);
     this.emptySince = this.now();
   }
 
@@ -102,6 +105,7 @@ export class Room {
       you: client.id,
       room: this.code,
       seed: this.seed,
+      difficulty: this.difficulty,
       players: this.players(),
       collected,
     });
