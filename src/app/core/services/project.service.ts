@@ -37,7 +37,7 @@ export class ProjectService {
       slug: 'catcrime',
       title: 'Catcrime: Ein Jump-and-Run mit unendlich vielen Welten',
       category: 'Game Development',
-      description: 'Pixel-Plattformer mit seed-basierter Levelgenerierung (Wave Function Collapse), mehreren Stockwerken, Fallen und Gegnern sowie Echtzeit-Multiplayer über einen eigenen WebSocket-Server. Direkt auf dieser Website spielbar.',
+      description: 'Pixel-Plattformer mit seed-basierter Levelgenerierung (Raumraster, Wave Function Collapse und A*-Lösbarkeitsprüfung), mehreren Stockwerken, Fallen und Gegnern sowie Echtzeit-Multiplayer über einen eigenen WebSocket-Server. Direkt auf dieser Website spielbar.',
       imageUrl: 'catcrime/level-wiese.webp',
       technologies: ['TypeScript', 'Canvas 2D', 'Angular 21', 'Node.js / WebSockets', 'Docker', 'GitHub Actions', 'Vitest']
     },
