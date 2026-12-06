@@ -77,6 +77,16 @@ export const routes: Routes = [
     }
   },
   {
+    path: '404',
+    loadComponent: () => import('./features/not-found/not-found.component').then(m => m.NotFoundComponent),
+    data: {
+      seo: {
+        title: 'Seite nicht gefunden',
+        description: 'Fehler 404: Diese Seite existiert leider nicht mehr.'
+      }
+    }
+  },
+  {
     path: '**',
     loadComponent: () => import('./features/not-found/not-found.component').then(m => m.NotFoundComponent),
     data: {
