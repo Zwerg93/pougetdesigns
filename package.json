@@ -7,6 +7,7 @@
     "build": "ng build && node scripts/postbuild.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:game": "vitest run --config game/vitest.config.ts",
     "serve:ssr:pouget-designs": "node dist/pouget-designs/server/server.mjs"
   },
   "prettier": {
