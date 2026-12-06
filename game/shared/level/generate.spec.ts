@@ -10,17 +10,17 @@ const SEEDS: Record<Difficulty, number> = { easy: 100, normal: 150, hard: 100 };
 const MAX_INDEX = 10;
 
 /**
- * hashString(JSON) of 'normal' levels (seeds x index 0..10), recorded with the room-grid generator (v2).
+ * hashString(JSON) of 'normal' levels (seeds x index 0..10), recorded with the room-grid generator v2.1 (tension curve, theme rooms).
  * Guards against accidental changes: a generator change changes every existing world, so update this
  * list only on purpose (and mention it in the contract).
  */
 const NORMAL_SNAPSHOT_SEEDS = ['MIAU-7F3A', 'KATER-01', 'PFOTE-42', 'SNAP-1', 'SNAP-2'];
 const NORMAL_SNAPSHOT: string[] = [
-  'd68ae535', '2cab653b', 'e4a12261', '09fe8e40', '607c61a4', '26bfaede', '4b29750c', '5fe195c7', '69c51f2e', '5cb09cf3', 'b65896bb',
-  '7d7688b1', 'e127cc2b', 'ee44fff8', 'fc14646f', '736a80bd', 'f30c9d3b', '2914f396', 'f16b73d0', '3c5780f6', '3eec3449', '2fd5069f',
-  'f9ec05cd', '9a075e2e', '840d78c0', '45c0379f', '7b377b8f', 'e6ea1d5c', '99ecb4ae', 'ded7e241', '8c4a675b', '48c248e2', '9b233dbc',
-  '08cfeee5', '3c567dae', 'c5548189', '8e27602d', '351701f8', '31c44d6b', '129de3e7', 'ac96cdaf', '83836b1f', '8e6b4f7e', '54fc5009',
-  '7922e68e', 'ddc42738', 'a077d162', '763215e4', 'ffd7419c', '56e5f2cd', 'edbcfaca', '22640fd7', 'b98c3de3', '560e3e31', 'e27fdcbd',
+  '79098883', '5d7dae74', '7a6a40fc', '532f0158', 'cb5ddbc4', 'b8440eb4', 'cdb7e3cb', '0db37a8d', 'b4835b35', 'b8b963ef', '5f35b51c',
+  '6c3ae86f', 'e41e36da', 'c3a529c5', '1d9f63ad', '958d62da', '106f6a77', '1a75e0a0', '3397bbb6', 'e2175668', '7c4b93e1', '0e7cf696',
+  '09d6fc58', 'b6a3f806', '94d7b7e3', '29cb3a6a', 'ae841802', '174eb259', '7c981085', '014eefce', '545be9be', 'f8edf13c', '9f62bb9a',
+  '6843f216', '77773958', '720f82a7', 'd0642231', 'bdeadb41', '88fa522a', '84794c35', '9df14129', '527d0c3c', '28b27135', 'e2faf8dd',
+  '448028cc', '70c6825c', 'c6c23116', '08c9a14b', 'a32bc832', '1ed15ae4', 'f50a1bcd', 'cfa897f7', 'e4dd28b0', 'e6627194', '63af2d53',
 ];
 
 /** Number of non-walking steps (jumps, falls, drops) in the A* debug path. */

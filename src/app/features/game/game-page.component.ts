@@ -50,6 +50,16 @@ const DEFAULT_NAMES = ['Miez', 'Tiger', 'Mauzi', 'Krümel', 'Pfote', 'Schnurri']
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
+      /* phones: picture (2:1) on top, touch bar of 76px below it */
+      .stage.touch-bar {
+        aspect-ratio: auto;
+        height: 0;
+        padding-bottom: calc(50% + 76px);
+      }
+      .stage.touch-bar canvas {
+        inset: 0 0 76px 0;
+        height: auto;
+      }
       .stage:fullscreen {
         aspect-ratio: auto;
         width: 100vw;
@@ -101,6 +111,9 @@ export class GamePageComponent {
   readonly isTouch = signal(false);
   readonly stageFocused = signal(false);
   readonly isFullscreen = signal(false);
+  /** Narrow portrait screens (phones): the touch buttons get their own bar below the picture. */
+  readonly narrow = signal(false);
+  readonly touchBar = computed(() => this.isTouch() && this.narrow() && !this.isFullscreen());
 
   readonly maxNameLength = MAX_NAME_LENGTH;
   readonly canStart = computed(() => this.assetsState() === 'ready' && this.busy() === '');
@@ -172,6 +185,14 @@ export class GamePageComponent {
     const onFirstTouch = () => this.isTouch.set(true);
     window.addEventListener('touchstart', onFirstTouch, { once: true, passive: true });
     this.cleanup.push(() => window.removeEventListener('touchstart', onFirstTouch));
+
+    const narrowQuery = window.matchMedia?.('(max-width: 639px)');
+    this.narrow.set(!!narrowQuery?.matches);
+    if (narrowQuery) {
+      const onNarrow = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+      narrowQuery.addEventListener('change', onNarrow);
+      this.cleanup.push(() => narrowQuery.removeEventListener('change', onNarrow));
+    }
 
     const onFs = () => this.isFullscreen.set(document.fullscreenElement === this.stage().nativeElement);
     document.addEventListener('fullscreenchange', onFs);
@@ -369,7 +390,20 @@ export class GamePageComponent {
       this.phase.set('menu');
       return;
     }
-    setTimeout(() => this.focusStage());
+    setTimeout(() => {
+      this.focusStage();
+      this.revealStage();
+    });
+  }
+
+  /** On small screens the start button sits below the stage: scroll the picture into view. */
+  private revealStage(): void {
+    const el = this.stage().nativeElement;
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) {
+      const top = window.scrollY + r.top - Math.max(8, (window.innerHeight - r.height) / 3);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
   }
 
   private stopGame(): void {

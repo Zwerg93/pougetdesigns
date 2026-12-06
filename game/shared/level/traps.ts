@@ -26,8 +26,10 @@ export interface TrapContext {
   rows: number;
   rng: Rng;
   exits: { spawnLeft: Point; spawnRight: Point; leftDoor: Point; rightDoor: Point };
-  /** Cells of ladders/hatches/shafts: no traps there. */
+  /** Cells of ladders/hatches/shafts and the landing zones below them: no traps there. */
   noTrap: Set<number>;
+  /** Tension curve: room intensity (0 rest zone, 1 normal, 2 dense) of tile column x. */
+  intensityAt: (x: number) => number;
   /** Re-run all guarantees on `collision` as it is now. */
   validate: () => Validation | null;
   /** Minimum number of reachable coin cells that must remain. */
@@ -41,6 +43,11 @@ export interface TrapBudget {
   crumbleRuns: number;
   pots: number;
 }
+
+/** Deadly traps keep this many tiles (horizontally, within 2 rows) away from spawns and doors. */
+export const EXIT_CLEARANCE = 4;
+/** Score bonus for trap candidates in dense rooms. */
+const DENSE_BONUS = 1.5;
 
 function steps(index: number, cap: number): number {
   return Math.min(Math.max(0, Math.floor(index)), cap);
@@ -118,12 +125,16 @@ export function placeHazards(
       const cell = y * columns + x;
       if (ctx.noTrap.has(cell) || ctx.noTrap.has(cell + columns)) continue;
       const tie = rng.next();
+      const intensity = ctx.intensityAt(x);
+      // rest zones stay free of deadly traps, and nothing deadly right behind a door / spawn
+      if (intensity === 0 || nearExit(x, y, EXIT_CLEARANCE)) continue;
+      const dense = intensity === 2 ? DENSE_BONUS : 0;
       if (solid(x, y + 1)) {
         if (kind === 'mousetrap') {
           // flat floor with free space around: a 1-tile trap to jump over
-          if (!current.fromLeft.has(cell) || nearExit(x, y, 3)) continue;
+          if (!current.fromLeft.has(cell)) continue;
           if (!solid(x - 1, y + 1) || !solid(x + 1, y + 1) || !air(x - 1, y) || !air(x + 1, y) || !air(x, y - 1)) continue;
-          floor.push({ cell, score: 1 + tie });
+          floor.push({ cell, score: 1 + tie + dense });
           continue;
         }
         let wallL = false;
@@ -134,10 +145,10 @@ export function placeHazards(
         }
         const nextToDrop = !solid(x - 1, y + 1) || !solid(x + 1, y + 1);
         const nextToStep = solid(x - 1, y) || solid(x + 1, y);
-        const score = (wallL && wallR ? 3 : nextToDrop || nextToStep ? 2 : 1) + tie;
+        const score = (wallL && wallR ? 3 : nextToDrop || nextToStep ? 2 : 1) + tie + dense;
         floor.push({ cell, score });
       } else if (kind === 'spike' && solid(x, y - 1) && air(x, y + 1)) {
-        ceiling.push({ cell, score: 1.5 + tie });
+        ceiling.push({ cell, score: 1.5 + tie + dense });
       }
     }
   }
@@ -306,13 +317,16 @@ export function placePots(ctx: TrapContext, current: Validation, target: number)
       while (fy < rows && air(x, fy)) fy++;
       if (fy - y < 3 || fy >= rows || at(x, fy) !== Collision.Solid) continue;
       const stand = (fy - 1) * columns + x;
-      if (!current.fromLeft.has(stand) || nearExit(x, fy - 1, 3)) continue;
+      const intensity = ctx.intensityAt(x);
+      if (intensity === 0 || !current.fromLeft.has(stand) || nearExit(x, fy - 1, EXIT_CLEARANCE)) continue;
+      // no pot above a mousetrap / spikes: dodging one must not run you into the other
+      if ([-1, 0, 1].some((dx) => at(x + dx, fy - 1) === Collision.Hazard)) continue;
       // a run of floor to escape to on both sides
       if (!reach.isStanding(x - 1, fy - 1) || !reach.isStanding(x + 1, fy - 1)) continue;
       let blocked = false;
       for (let yy = y; yy < fy && !blocked; yy++) if (ctx.noTrap.has(yy * columns + x)) blocked = true;
       if (blocked) continue;
-      list.push({ cell, score: rng.next() + (fy - y >= 5 ? 0.5 : 0) });
+      list.push({ cell, score: rng.next() + (fy - y >= 5 ? 0.5 : 0) + (intensity === 2 ? DENSE_BONUS : 0) });
     }
   }
   list.sort((a, b) => b.score - a.score || a.cell - b.cell);

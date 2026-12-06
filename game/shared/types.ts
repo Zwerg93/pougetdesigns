@@ -80,6 +80,16 @@ export const Tile = {
 /** Trap kinds placed by the generator (see LevelData.traps). */
 export type TrapKind = 'spring' | 'crumble' | 'pot' | 'mousetrap';
 
+/**
+ * A room of the room grid in tile columns [x0, x1) over all floors, with its place on the tension curve:
+ * 0 = rest zone (no deadly traps, no enemies), 1 = normal, 2 = dense.
+ */
+export interface LevelRoom {
+  x0: number;
+  x1: number;
+  intensity: 0 | 1 | 2;
+}
+
 export interface TrapSpawn {
   /** Stable id within the level, e.g. "t0". */
   id: string;
@@ -204,6 +214,8 @@ export interface LevelData {
    * (Spring / Crumble / Hazard); pots only live here. Optional so hand-built test levels stay valid.
    */
   traps?: TrapSpawn[];
+  /** Rooms of the room grid, left to right, covering all columns (optional: hand-built test levels have none). */
+  rooms?: LevelRoom[];
   /** Spawn point (tile coords) when entering from the left door / at the start of level 0. */
   spawnLeft: Point;
   /** Spawn point (tile coords) when entering from the right door (coming back from index + 1). */

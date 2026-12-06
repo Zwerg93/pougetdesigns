@@ -416,6 +416,23 @@ export class Renderer {
 
   private drawDebug(ctx: CanvasRenderingContext2D, level: LevelData, me: RenderPlayer | null): void {
     ctx.lineWidth = 1;
+    // tension curve: rest zones green, dense rooms red, room borders as dashed lines
+    for (const r of level.rooms ?? []) {
+      const x = r.x0 * TILE_SIZE;
+      const w = (r.x1 - r.x0) * TILE_SIZE;
+      const h = level.rows * TILE_SIZE;
+      if (r.intensity !== 1) {
+        ctx.fillStyle = r.intensity === 0 ? 'rgba(52,211,153,0.08)' : 'rgba(239,68,68,0.08)';
+        ctx.fillRect(x, 0, w, h);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     for (let ty = 0; ty < level.rows; ty++) {
       for (let tx = 0; tx < level.columns; tx++) {
         const c = level.collision[ty * level.columns + tx];

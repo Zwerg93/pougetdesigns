@@ -64,6 +64,7 @@ export function enemyPose(e: EnemySpawn, t: number): EnemyPose; // geschlossene 
 export function enemyContact(player: PlayerState, prevY: number, pose: EnemyPose): 'stomp' | 'hit' | null;
 export function stompBounce(player: PlayerState, jumpHeld: boolean): void;
 export function enemyCount(index: number, columns: number, difficulty?: Difficulty): number;
+export function enemyTarget(level: LevelData): number; // enemyCount, skaliert auf die Räume ohne Ruhezone
 ```
 
 Garantien von `generateLevel`:
@@ -74,6 +75,8 @@ Garantien von `generateLevel`:
   echten Sprungwerten der Physik, inkl. Federn, Leitern und bröckelnden Plattformen). Jede Münze ist
   von `spawnLeft` aus erreichbar. Kein Soft-Lock: von jedem erreichbaren Feld bleiben beide Türen erreichbar.
 - Spawns liegen mindestens 2 Tiles von der Tür entfernt, damit man nicht sofort zurückgeht.
+- Fairness (v2.1, siehe unten): `LevelData.rooms` beschreibt die Spannungskurve; in Ruhezonen gibt es keine
+  tödlichen Fallen und keine Gegner, tödliche Fallen halten `EXIT_CLEARANCE` (4) Tiles Abstand zu Spawns und Türen.
 
 ## Weltgenerierung v2: Stockwerke, Raumraster, Fallen (seit Dezember 2026)
 
@@ -119,6 +122,48 @@ braucht davon nichts: Münzen prüft er wie bisher mit `canCollect` auf dem glei
 diese und Töpfe zeichnet der Client aus `themes/<id>-traps.png` (`TrapSprite`, `ThemeManifest.traps`),
 die Feder im Tile **über** dem Feder-Tile.
 
+## Weltgenerierung v2.1: Spannungskurve, Theme-Räume, Wegweiser (seit Dezember 2026)
+
+Ändert wieder **alle** Level aller Seeds; der `normal`-Snapshot in `generate.spec.ts` ist neu aufgenommen.
+Additive Vertragsänderungen: `LevelRoom` + `LevelData.rooms?` in `types.ts`, `enemyTarget` in `enemies.ts`,
+`EXIT_CLEARANCE` in `level/traps.ts`, `ChunkDef.themes?` / `ChunkDef.mirrorOf?` in `level/chunks.ts`.
+
+**Spannungskurve** (`roomIntensity` in `level/rooms.ts`, ausgegeben als `LevelData.rooms`: Tile-Spalten
+`[x0, x1)` über alle Stockwerke, `intensity` 0 = Ruhezone, 1 = normal, 2 = dicht). Der erste Raum ist immer eine
+Ruhezone, nach einem dichten Raum folgt immer eine, der letzte Raum ist höchstens normal; Level 0 und 1 haben keine
+dichten Räume. Dichte Räume werden mit Index und Schwierigkeit häufiger (Normal 15 % → 43 %, Schwer 30 % → 70 %
+je Raum). Fallen-Kandidaten in dichten Räumen werden bevorzugt, Ruhezonen bekommen keine Stacheln, Mausefallen,
+Töpfe und keine Gegner. Die Debug-Ansicht (F3) zeigt Raumgrenzen, Ruhezonen grün und dichte Räume rot.
+
+**Keine unfairen Kombis:**
+- Tödliche Fallen (Stacheln, Mausefallen, Töpfe) halten `EXIT_CLEARANCE` = 4 Tiles (±2 Zeilen) Abstand zu
+  Spawns und Türen.
+- Landezonen unter Fallschächten und Falltüren (3 Spalten breit bis zum Boden, 5 breit auf dem Boden) bleiben
+  frei von Fallen; Bodengegner meiden jede Spalte, durch die man aus dem Stockwerk darüber fällt.
+- Töpfe werden vor Stacheln und Mausefallen gesetzt; deren Fall-Schatten (3 Spalten) bleibt frei.
+- Kein Gegner patrouilliert in der Fallspalte eines Topfs oder direkt neben einer Mausefalle oder Stacheln.
+
+**Raumvielfalt:** Theme-Räume (`ChunkDef.themes`, nur in Leveln dieses Themes):
+- Garten (`meadow`): Beete, Gartenstufen, Hecke.
+- Kristallhöhle (`cave`): Stalaktiten, Wandnische mit Münze, Kristallspitze.
+- Schneegipfel (`snow`): Schneewehe, Gipfel, Eisbrücke.
+- Nachtstadt (`night`): Dachboden-Schräge, Schornstein, Satteldach.
+
+Dazu kommen Geheimecken (`secretL`: Münze unter der Decke). Jeder frei platzierbare, unsymmetrische Chunk bekommt
+automatisch eine gespiegelte Variante (`<id>~`, `MIRRORED`), sofern es sein Spiegelbild noch nicht gibt.
+
+**Belohnungen:** Zuerst Schatz-Münzen in Sackgassen/Nischen und Nebenräumen, dann **Wegweiser**: etwa jede
+fünfte Münze liegt im Leiterschacht auf dem Hauptweg zwischen Stockwerken oder 3–5 Tiles über einer Feder. Erst
+danach werden die übrigen Münzen über die Levelbreite verteilt.
+
+**Lösbarkeit:** `level/solvability.spec.ts` spielt die komplette A*-Route (Spawn → rechte Tür über alle
+Stockwerke) Kante für Kante mit der echten Physik nach (Sprünge, Fälle, Falltüren, Federn), über viele Seeds auf
+allen Stufen. Dazu kommen die bestehenden Prüfungen für Münzen, Soft-Locks und Jump-Graph-Kanten.
+
+**Client (mobil):** Auf Touch-Geräten unter 640px Breite liegen die Touch-Buttons (56px) in einer eigenen
+76px-Leiste unter dem 2:1-Spielbild statt über dem Spielbild; im Vollbild und auf größeren Screens bleiben sie als
+Overlay. Beim Start scrollt die Seite die Spielfläche ins Bild (auf dem Handy liegt der Start-Button darunter).
+
 ## Gegner (`game/shared/enemies.ts`)
 
 Wachhund (`dog`), Staubsaugerroboter (`robot`), Maus (`mouse`) patrouillieren auf dem Boden hin und her
@@ -133,6 +178,19 @@ Wachhund (`dog`), Staubsaugerroboter (`robot`), Maus (`mouse`) patrouillieren au
 - **Berührung** von der Seite/unten = wie Stacheln zurück zum Eintritts-Spawn (zählt als Sturz, danach kurz
   unverwundbar). **Draufspringen** (Füße im vorigen Step über der Gegner-Oberkante) = Stomp: Spieler federt ab
   (`STOMP_BOUNCE`, mit gehaltenem Sprung höher), Gegner ist `STUN_STEPS` (6 s) betäubt und harmlos.
+- **Verteilung (v2.1)**: Ziel ist `enemyTarget(level)`, also `enemyCount` × 1,2 × Anteil der Spalten ohne Ruhezone
+  (höchstens `enemyCount`). Die Gegner werden per D'Hondt-Verfahren auf die Räume verteilt, gewichtet nach
+  Intensität × Breite. Innerhalb eines Raums sind alle Stockwerke erlaubt; findet sich dort kein Platz, wird ein
+  anderer Raum ohne Ruhezone genommen. Krähen fliegen in der oberen Hälfte jedes Stockwerks. Maus und Roboter
+  patrouillieren ab 2 Tiles (vorher 3), Krähen ab 4.
+  Fehlquote (zwei Stichproben mit 40 bzw. 60 Seeds, Level 0–9; fehlende Gegner im Verhältnis zum Ziel):
+
+  | Stufe | vorher fehlende Gegner | vorher betroffene Level | jetzt fehlende Gegner | jetzt betroffene Level |
+  |---|---|---|---|---|
+  | Normal | 1,4 % | 4,5 % | 0,7–1,0 % | 1,4–2,0 % |
+  | Schwer | 15,4 % | 53 % | 3,8–5,3 % | 8–12 % |
+
+  Die Ursache auf Schwer ist zerstückelter Boden.
 - **Staffelung** (`enemyCount`, `enemySpeedFactor`): Leicht 0 in Level 0–1, danach max. 2, nur Roboter/Maus,
   langsam (×0,7). Normal 1 + 0,75·Index (max. Spalten/10), Hund ab Level 1, Krähe ab Level 3, ×1,0–1,24.
   Schwer 2 + Index (max. Spalten/7), alle Arten, ×1,3–1,62 und kürzere Pausen.
@@ -156,6 +214,10 @@ Wachhund (`dog`), Staubsaugerroboter (`robot`), Maus (`mouse`) patrouillieren au
 - `characters/<id>.png` + Eintrag in `manifest.json` (`CharacterManifest`).
 
 ## Netzwerk
+
+- Lokale Entwicklung: `game/shared/package.json` (`"type": "module"`) sorgt dafür, dass `npm run dev` im
+  game-server (tsx) den Shared-Core als ESM lädt. Ohne die Datei startete der Dev-Server nicht (`canCollect` nicht
+  gefunden). Andere Dev-Ports als 4200/4000 brauchen `ALLOWED_ORIGINS` und einen Proxy für `/game-ws`.
 
 - Client verbindet zu `wss://<host>/game-ws` (lokal: `ws://localhost:8090`).
 - Server lauscht auf `127.0.0.1:${PORT:-8090}`, Health-Check `GET /health` → `200 {"ok":true,...}`.

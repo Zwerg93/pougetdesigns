@@ -10,6 +10,7 @@ import {
   DoorSpawn,
   LEVEL_ROWS,
   LevelData,
+  LevelRoom,
   Point,
   TrapSpawn,
 } from '../types';
@@ -19,7 +20,7 @@ import { buildModel, solveWfc, WfcModel } from './wfc';
 import { Reachability } from './reachability';
 import { autotile } from './autotile';
 import { decorate } from './decorate';
-import { chooseFloors, planRooms, RoomPlan } from './rooms';
+import { chooseFloors, planRooms, Room, RoomPlan } from './rooms';
 import { placeCrumbles, placeHazards, placePots, placeSprings, TrapContext, trapBudget, Validation } from './traps';
 
 /** Generation attempts before the guaranteed-playable fallback layout is used. */
@@ -126,11 +127,12 @@ function curve(index: number, difficulty: Difficulty): number {
   return steps(index, 8) / 8;
 }
 
-function chunkWeights(index: number, difficulty: Difficulty): number[] {
+function chunkWeights(index: number, difficulty: Difficulty, themeId: string): number[] {
   const d = curve(index, difficulty);
   return CHUNKS.map((c) => {
     if (c.pinOnly) return 0;
     if (c.hardOnly && difficulty !== 'hard') return 0;
+    if (c.themes && !c.themes.includes(themeId)) return 0;
     const w = c.weight * TAG_SCALE[c.tag](d);
     if (difficulty === 'easy') return w * EASY_SCALE[c.tag];
     if (difficulty === 'hard') return w * HARD_SCALE[c.tag];
@@ -296,12 +298,21 @@ interface Finished {
   spawnLeft: Point;
   spawnRight: Point;
   debugPath: Point[];
+  rooms: LevelRoom[];
 }
 
 /** Doors, validation, spikes, traps and coins for one candidate layout. Returns null if the layout is not playable. */
 function finish(
   layout: number[][],
-  plan: { floors: number; doorFloorLeft: number; doorFloorRight: number; roles?: ('path' | 'side')[]; chunkColumns: number },
+  plan: {
+    floors: number;
+    doorFloorLeft: number;
+    doorFloorRight: number;
+    roles?: ('path' | 'side')[];
+    chunkColumns: number;
+    rooms?: Room[];
+    intensity?: number[];
+  },
   columns: number,
   index: number,
   rng: Rng,
@@ -330,24 +341,29 @@ function finish(
   let v = validate(collision, columns, rows, exits);
   if (!v) return null;
 
+  const levelRooms = tileRooms(plan, columns);
+  const roomAt = (x: number): LevelRoom => levelRooms.find((r) => x >= r.x0 && x < r.x1) ?? levelRooms[levelRooms.length - 1];
   const ctx: TrapContext = {
     collision,
     columns,
     rows,
     rng,
     exits,
-    noTrap: links,
+    noTrap: withLandings(collision, columns, rows, links),
+    intensityAt: (x) => roomAt(x).intensity,
     validate: () => validate(collision, columns, rows, exits),
     coinsNeeded: Math.min(8, coinCount(columns, difficulty, plan.floors)) + 4,
   };
   const budget = trapBudget(index, difficulty, columns, plan.floors);
   const mousetraps = new Set<number>();
+  // pots first (they never change reachability): spikes and mousetraps then keep out of their shadow
+  const pots = placePots(ctx, v, budget.pots);
+  for (const pot of pots) for (const c of potShadow(collision, columns, rows, pot)) ctx.noTrap.add(c);
   if (budget.spikes > 0) v = placeHazards(ctx, v, 'spike', budget.spikes, new Set());
   if (budget.mousetraps > 0) v = placeHazards(ctx, v, 'mousetrap', budget.mousetraps, mousetraps);
   const springs: number[] = [];
   if (budget.springs > 0) v = placeSprings(ctx, v, budget.springs, springs);
   const crumbles = placeCrumbles(ctx, budget.crumbleRuns);
-  const pots = placePots(ctx, v, budget.pots);
 
   const { reach, fromLeft, debugPath } = v;
   const node = (p: Point): number => p.y * columns + p.x;
@@ -355,6 +371,7 @@ function finish(
   // coins on cells the player demonstrably passes through, spread over the level
   const blocked = new Set<number>([node(spawnLeft), node(spawnRight)]);
   for (const p of pots) for (let k = 0; k < 2; k++) blocked.add(p + k * columns);
+  for (const sp of springs) blocked.add(sp - columns); // the pad itself
   const candidates: number[] = [];
   for (const c of reach.coinCellsFrom(fromLeft)) {
     const x = c % columns;
@@ -411,6 +428,19 @@ function finish(
     } else pickSpread(pool);
   }
 
+  // guide coins ("Wegweiser"): a coin in the shaft of ladders/hatches and above springs on the way,
+  // so the coin trail points at the ways between floors
+  const onPath = new Set(debugPath.map(node));
+  const springTops = new Set<number>();
+  for (const sp of springs) for (let k = 3; k <= 5; k++) springTops.add(sp - k * columns);
+  const guides = candidates.filter((c) => !chosen.has(c) && ((links.has(c) && onPath.has(c)) || springTops.has(c)));
+  const guideTarget = Math.min(guides.length, Math.max(1, Math.floor(wanted / 5)));
+  for (const c of guides) {
+    if (chosen.size >= rewardTarget + guideTarget) break;
+    if ([...chosen].some((o) => Math.abs((o % columns) - (c % columns)) <= 2 && Math.abs(Math.floor(o / columns) - Math.floor(c / columns)) <= 3)) continue;
+    if (rng.chance(0.7)) chosen.add(c);
+  }
+
   const span = columns - 4;
   const binsWanted = wanted - chosen.size;
   for (let i = 0; i < binsWanted; i++) {
@@ -456,7 +486,57 @@ function finish(
   trapCells.sort((a, b) => (a.cell % columns) - (b.cell % columns) || a.cell - b.cell);
   const traps: TrapSpawn[] = trapCells.map((t, i) => ({ id: `t${i}`, kind: t.kind, tx: t.cell % columns, ty: Math.floor(t.cell / columns) }));
 
-  return { collision, rows, doors, coins, traps, mousetraps, spawnLeft, spawnRight, debugPath };
+  return { collision, rows, doors, coins, traps, mousetraps, spawnLeft, spawnRight, debugPath, rooms: levelRooms };
+}
+
+/** Room plan rooms in tile columns, covering 0..columns (the fallback layout is one rest zone + one normal room). */
+function tileRooms(plan: { chunkColumns: number; rooms?: Room[]; intensity?: number[] }, columns: number): LevelRoom[] {
+  const rooms = plan.rooms ?? [
+    { x0: 0, x1: Math.min(3, plan.chunkColumns) },
+    { x0: Math.min(3, plan.chunkColumns), x1: plan.chunkColumns },
+  ];
+  const intensity = plan.intensity ?? [0, 1];
+  return rooms
+    .filter((r) => r.x1 > r.x0)
+    .map((r, i, all) => ({
+      x0: i === 0 ? 0 : 1 + r.x0 * CHUNK_SIZE,
+      x1: i === all.length - 1 ? columns : 1 + r.x1 * CHUNK_SIZE,
+      intensity: Math.max(0, Math.min(2, intensity[i] ?? 1)) as 0 | 1 | 2,
+    }));
+}
+
+/** Cells a falling pot passes and the floor it lands on (3 wide): no spikes / mousetraps there. */
+function potShadow(collision: number[], columns: number, rows: number, pot: number): number[] {
+  const x = pot % columns;
+  let y = Math.floor(pot / columns);
+  const out: number[] = [];
+  while (y < rows && collision[y * columns + x] === Collision.Air) {
+    for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && x + dx < columns) out.push(y * columns + x + dx);
+    y++;
+  }
+  return out;
+}
+
+/** Shaft cells plus the landing zones below them (3 columns wide down to the ground, 5 wide on it). */
+function withLandings(collision: number[], columns: number, rows: number, links: Set<number>): Set<number> {
+  const out = new Set(links);
+  const open = (c: number): boolean => collision[c] === Collision.Air || collision[c] === Collision.Platform;
+  for (const cell of links) {
+    const below = cell + columns;
+    if (below >= columns * rows || links.has(below) || !open(cell)) continue;
+    // lowest open cell of a shaft column: follow the fall down to the ground
+    const x = cell % columns;
+    let y = Math.floor(cell / columns) + 1;
+    while (y < rows && open(y * columns + x)) {
+      for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && x + dx < columns) out.add(y * columns + x + dx);
+      y++;
+    }
+    for (let dx = -2; dx <= 2; dx++) {
+      const gx = x + dx;
+      if (gx >= 0 && gx < columns && y - 1 >= 0) out.add((y - 1) * columns + gx);
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------- public API
@@ -472,7 +552,8 @@ export function generateLevel(
   const floors = chooseFloors(index, difficulty, rng);
   let columns = levelColumns(index, difficulty, floors);
   const chunkColumns = (columns - 2) / CHUNK_SIZE;
-  const base = chunkWeights(index, difficulty);
+  const themeId = themeForLevel(index, themeIds);
+  const base = chunkWeights(index, difficulty, themeId);
 
   let finished: Finished | null = null;
   let attempts = 0;
@@ -487,12 +568,13 @@ export function generateLevel(
     attempts++;
     const flatColumns = levelColumns(index, difficulty, 1);
     const fallback = { floors: 1, doorFloorLeft: 0, doorFloorRight: 0, chunkColumns: (flatColumns - 2) / CHUNK_SIZE };
+    // (tileRooms gives the fallback a rest zone at the start and one normal room)
     finished = finish(fallbackLayout(fallback.chunkColumns), fallback, flatColumns, index, rng, difficulty);
     if (!finished) throw new Error('catcrime: fallback level failed validation'); // cannot happen (flat floor)
     columns = flatColumns;
   }
 
-  const { collision, rows, doors, coins, traps, mousetraps, spawnLeft, spawnRight, debugPath } = finished;
+  const { collision, rows, doors, coins, traps, mousetraps, spawnLeft, spawnRight, debugPath, rooms } = finished;
   const reserved: Point[] = [spawnLeft, spawnRight];
   for (const d of doors) reserved.push({ x: d.tx, y: d.ty }, { x: d.tx, y: d.ty - 1 });
   for (const t of traps) {
@@ -505,7 +587,7 @@ export function generateLevel(
     seed: worldSeed,
     index,
     difficulty,
-    themeId: themeForLevel(index, themeIds),
+    themeId,
     columns,
     rows,
     collision,
@@ -515,6 +597,7 @@ export function generateLevel(
     doors,
     coins,
     traps,
+    rooms,
     spawnLeft,
     spawnRight,
     debugPath,

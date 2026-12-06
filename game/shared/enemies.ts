@@ -14,6 +14,9 @@
 //  - Fliers only use open air with a free row above and two free rows below their flight line.
 //  - No enemy comes closer than ENEMY_SPAWN_CLEARANCE tiles to a spawn (and therefore a door).
 //  - Enemies are never permanent obstacles: they move and pause, and can be stunned by a stomp.
+//  - Fairness: no ground enemy where you land after dropping through a shaft/hatch, below a hanging pot
+//    or right next to a mousetrap/spikes; rest zones of the tension curve (LevelData.rooms) stay free,
+//    dense rooms get twice the share.
 
 import { createRng, Rng } from './seed';
 import { difficultyLevelSeed } from './level/generate';
@@ -22,7 +25,9 @@ import {
   Collision,
   DEFAULT_DIFFICULTY,
   Difficulty,
+  LEVEL_ROWS,
   LevelData,
+  LevelRoom,
   PLAYER_HEIGHT,
   PLAYER_WIDTH,
   PlayerState,
@@ -77,11 +82,11 @@ export const ENEMY_DEFS: Readonly<Record<EnemyKind, EnemyDef>> = {
   /** Wachhund: patrols, sniffs at the ends. */
   dog: { w: 16, h: 12, speed: 0.75, pause: 40, minTiles: 4, maxTiles: 7, flier: false },
   /** Staubsaugerroboter: slow and flat, turns slowly. */
-  robot: { w: 16, h: 8, speed: 0.5, pause: 30, minTiles: 3, maxTiles: 8, flier: false },
+  robot: { w: 16, h: 8, speed: 0.5, pause: 30, minTiles: 2, maxTiles: 8, flier: false },
   /** Maus: small and quick, stops often. */
-  mouse: { w: 10, h: 6, speed: 1.3, pause: 50, minTiles: 3, maxTiles: 5, flier: false },
+  mouse: { w: 10, h: 6, speed: 1.3, pause: 50, minTiles: 2, maxTiles: 5, flier: false },
   /** Krähe: flies back and forth, bobbing. */
-  crow: { w: 14, h: 10, speed: 0.9, pause: 0, minTiles: 5, maxTiles: 9, flier: true },
+  crow: { w: 14, h: 10, speed: 0.9, pause: 0, minTiles: 4, maxTiles: 9, flier: true },
 };
 
 /** Fliers bob up and down by this many px with this period (steps). */
@@ -162,11 +167,28 @@ export interface EnemySite {
 }
 
 /** All runs where ground enemies / fliers may move, already clipped to the spawn clearance. */
-export function enemySites(level: Pick<LevelData, 'columns' | 'rows' | 'collision' | 'spawnLeft' | 'spawnRight'>): EnemySite[] {
+export function enemySites(
+  level: Pick<LevelData, 'columns' | 'rows' | 'collision' | 'spawnLeft' | 'spawnRight' | 'traps'>,
+): EnemySite[] {
   const { columns, rows, collision } = level;
   const at = (x: number, y: number): number =>
     x < 0 || y < 0 || x >= columns || y >= rows ? Collision.Solid : collision[y * columns + x];
   const air = (x: number, y: number): boolean => at(x, y) === Collision.Air;
+  const open = (x: number, y: number): boolean => at(x, y) === Collision.Air || at(x, y) === Collision.Platform;
+  /** Ground cell (x, y) lies below a way down from the floor above (drop shaft, hatch ladder): players land here. */
+  const landing = (x: number, y: number): boolean => {
+    const floorTop = Math.floor(y / LEVEL_ROWS) * LEVEL_ROWS;
+    if (floorTop === 0) return false;
+    let yy = y - 1;
+    while (yy >= 0 && open(x, yy)) yy--;
+    return yy < floorTop;
+  };
+  const pots = (level.traps ?? []).filter((t) => t.kind === 'pot');
+  /** A pot hangs above (x, y) on the same floor (it would fall onto the patrol). */
+  const belowPot = (x: number, y: number): boolean =>
+    pots.some((p) => p.tx === x && p.ty < y && Math.floor(p.ty / LEVEL_ROWS) === Math.floor(y / LEVEL_ROWS));
+  const fair = (x: number, y: number): boolean =>
+    at(x - 1, y) !== Collision.Hazard && at(x + 1, y) !== Collision.Hazard && !belowPot(x, y) && ![-1, 0, 1].some((dx) => landing(x + dx, y));
   const minX = level.spawnLeft.x + ENEMY_SPAWN_CLEARANCE + 1;
   const maxX = level.spawnRight.x - ENEMY_SPAWN_CLEARANCE - 1;
   const sites: EnemySite[] = [];
@@ -184,11 +206,21 @@ export function enemySites(level: Pick<LevelData, 'columns' | 'rows' | 'collisio
   for (let y = 3; y < rows - 1; y++) {
     runs(false, y, (x) => {
       const below = at(x, y + 1);
-      return (below === Collision.Solid || below === Collision.Platform) && air(x, y) && air(x, y - 1) && air(x, y - 2) && air(x, y - 3);
+      return (
+        (below === Collision.Solid || below === Collision.Platform) &&
+        air(x, y) &&
+        air(x, y - 1) &&
+        air(x, y - 2) &&
+        air(x, y - 3) &&
+        fair(x, y)
+      );
     });
   }
-  for (let y = 1; y <= 6; y++) {
-    runs(true, y, (x) => air(x, y - 1) && air(x, y) && air(x, y + 1) && air(x, y + 2));
+  // fliers: the upper half of every floor
+  for (let top = 0; top < rows; top += LEVEL_ROWS) {
+    for (let y = top + 1; y <= top + 6 && y < rows - 2; y++) {
+      runs(true, y, (x) => air(x, y - 1) && air(x, y) && air(x, y + 1) && air(x, y + 2));
+    }
   }
   return sites;
 }
@@ -202,9 +234,23 @@ function enemyRng(level: Pick<LevelData, 'seed' | 'index' | 'difficulty'>): Rng 
  * Enemies are spread over the level width like coins; ground kinds fall back to other kinds when
  * a section has no suitable run.
  */
+/**
+ * Enemies a level should get: enemyCount scaled to the part of the level that is not a rest zone
+ * (rest zones of the tension curve stay free; a little extra density makes up for them).
+ */
+export function enemyTarget(level: Pick<LevelData, 'index' | 'columns' | 'difficulty' | 'rooms'>): number {
+  const count = enemyCount(level.index, level.columns, level.difficulty ?? DEFAULT_DIFFICULTY);
+  const rooms = level.rooms;
+  if (count <= 0 || !rooms || rooms.length === 0) return count;
+  let active = 0;
+  for (const r of rooms) if (r.intensity > 0) active += r.x1 - r.x0;
+  if (active === 0) return 0;
+  return Math.max(1, Math.min(count, Math.round((count * 1.2 * active) / level.columns)));
+}
+
 export function levelEnemies(level: LevelData): EnemySpawn[] {
   const difficulty = level.difficulty ?? DEFAULT_DIFFICULTY;
-  const count = enemyCount(level.index, level.columns, difficulty);
+  const count = enemyTarget(level);
   if (count <= 0) return [];
   const rng = enemyRng(level);
   const factor = enemySpeedFactor(level.index, difficulty);
@@ -217,48 +263,79 @@ export function levelEnemies(level: LevelData): EnemySpawn[] {
   const free = (flier: boolean, y: number, x0: number, x1: number): boolean =>
     !taken.some((t) => x0 <= t.x1 + 2 && x1 >= t.x0 - 2 && Math.abs(t.y - y) <= (flier || t.flier ? 3 : 1));
 
-  const enemies: EnemySpawn[] = [];
-  const minX = level.spawnLeft.x + ENEMY_SPAWN_CLEARANCE + 1;
-  const span = Math.max(1, level.spawnRight.x - ENEMY_SPAWN_CLEARANCE - minX);
+  // tension curve: rest zones get no enemies, dense rooms twice the share (D'Hondt over intensity x width)
+  const rooms: LevelRoom[] = level.rooms ?? [{ x0: 0, x1: level.columns, intensity: 1 }];
+  const active = rooms.filter((r) => r.intensity > 0);
+  const pool = active.length > 0 ? active : rooms;
+  const share = pool.map(() => 0);
   for (let i = 0; i < count; i++) {
-    const binX0 = minX + Math.floor((i * span) / count);
-    const binX1 = minX + Math.floor(((i + 1) * span) / count) - 1;
+    let best = 0;
+    let bestQ = -1;
+    pool.forEach((r, k) => {
+      const q = (Math.max(1, r.intensity) * (r.x1 - r.x0)) / (share[k] + 1);
+      if (q > bestQ) {
+        bestQ = q;
+        best = k;
+      }
+    });
+    share[best]++;
+  }
+  const regions: [number, number][] = [];
+  pool.forEach((r, k) => {
+    for (let n = 0; n < share[k]; n++) regions.push([r.x0, r.x1]);
+  });
+  const whole: [number, number][] = pool.map((r) => [r.x0, r.x1]);
+
+  /** Candidate placements of `kind` inside [rx0, rx1). */
+  const optionsIn = (kind: EnemyKind, rx0: number, rx1: number): { site: EnemySite; x0: number; x1: number }[] => {
+    const def = ENEMY_DEFS[kind];
+    const options: { site: EnemySite; x0: number; x1: number }[] = [];
+    for (const site of sites) {
+      if (site.flier !== def.flier) continue;
+      const lo = Math.max(site.x0, rx0);
+      const hi = Math.min(site.x1, rx1 - 1);
+      if (hi - lo + 1 < def.minTiles) continue;
+      const len = Math.min(hi - lo + 1, def.maxTiles);
+      for (let st = lo; st + len - 1 <= hi; st++) {
+        if (free(def.flier, site.y, st, st + len - 1)) options.push({ site, x0: st, x1: st + len - 1 });
+      }
+    }
+    return options;
+  };
+
+  const enemies: EnemySpawn[] = [];
+  for (const [rx0, rx1] of regions) {
     const wanted = pickKind(rng, weights);
     const order: EnemyKind[] = [wanted, ...weights.map(([k]) => k).filter((k) => k !== wanted)];
     let placed = false;
-    for (const kind of order) {
-      const def = ENEMY_DEFS[kind];
-      // candidate placements: (site, start, length) inside the bin, free of other enemies
-      const options: { site: EnemySite; x0: number; x1: number }[] = [];
-      for (const site of sites) {
-        if (site.flier !== def.flier || site.x1 - site.x0 + 1 < def.minTiles) continue;
-        const lo = Math.max(site.x0, binX0 - def.minTiles + 1);
-        const hi = Math.min(site.x1, binX1 + def.minTiles - 1);
-        if (hi - lo + 1 < def.minTiles) continue;
-        const len = Math.min(hi - lo + 1, def.maxTiles);
-        for (let s = lo; s + len - 1 <= hi; s++) {
-          if (free(def.flier, site.y, s, s + len - 1)) options.push({ site, x0: s, x1: s + len - 1 });
-        }
+    // first the assigned room, then any other room that is not a rest zone
+    for (const [ax0, ax1] of [[rx0, rx1] as [number, number], ...whole]) {
+      for (const kind of order) {
+        const options = optionsIn(kind, ax0, ax1);
+        if (options.length === 0) continue;
+        const def = ENEMY_DEFS[kind];
+        const o = options[rng.int(0, options.length - 1)];
+        const len = rng.int(def.minTiles, o.x1 - o.x0 + 1);
+        const start = o.x0 + rng.int(0, o.x1 - o.x0 + 1 - len);
+        const tx0 = start;
+        const tx1 = start + len - 1;
+        taken.push({ flier: def.flier, y: o.site.y, x0: tx0, x1: tx1 });
+        const y = def.flier ? o.site.y * T + (T - def.h) / 2 : (o.site.y + 1) * T - def.h;
+        const pause = Math.round(def.pause / factor);
+        const speed = Math.round(def.speed * factor * 1000) / 1000;
+        const x0 = tx0 * T + 1;
+        const x1 = (tx1 + 1) * T - def.w - 1;
+        const period = 2 * ((x1 - x0) / speed + pause);
+        enemies.push({ id: '', kind, x0, x1, y, speed, pause, phase: Math.floor(rng.next() * period) });
+        placed = true;
+        break;
       }
-      if (options.length === 0) continue;
-      const o = options[rng.int(0, options.length - 1)];
-      const len = rng.int(def.minTiles, o.x1 - o.x0 + 1);
-      const start = o.x0 + rng.int(0, o.x1 - o.x0 + 1 - len);
-      const tx0 = start;
-      const tx1 = start + len - 1;
-      taken.push({ flier: def.flier, y: o.site.y, x0: tx0, x1: tx1 });
-      const y = def.flier ? o.site.y * T + (T - def.h) / 2 : (o.site.y + 1) * T - def.h;
-      const pause = Math.round(def.pause / factor);
-      const speed = Math.round(def.speed * factor * 1000) / 1000;
-      const x0 = tx0 * T + 1;
-      const x1 = (tx1 + 1) * T - def.w - 1;
-      const period = 2 * ((x1 - x0) / speed + pause);
-      enemies.push({ id: `e${enemies.length}`, kind, x0, x1, y, speed, pause, phase: Math.floor(rng.next() * period) });
-      placed = true;
-      break;
+      if (placed) break;
     }
     if (!placed) rng.next(); // keep the stream length independent of the outcome
   }
+  enemies.sort((a, b) => a.x0 - b.x0 || a.y - b.y);
+  enemies.forEach((e, i) => (e.id = `e${i}`));
   return enemies;
 }
 

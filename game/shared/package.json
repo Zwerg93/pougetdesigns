@@ -1,0 +1,5 @@
+{
+  "//": "ES modules (so tsx in game-server dev mode loads the shared core as ESM)",
+  "type": "module",
+  "private": true
+}

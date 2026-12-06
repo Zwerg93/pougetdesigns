@@ -26,6 +26,7 @@
         (focusin)="onStageFocusChange()"
         (focusout)="onStageFocusChange()"
         (pointerdown)="onStagePointerDown($event)"
+        [class.touch-bar]="touchBar()"
       >
         <canvas #canvas class="absolute inset-0 w-full h-full [image-rendering:pixelated]" [class.invisible]="phase() !== 'playing'" aria-hidden="true"></canvas>
 
@@ -140,17 +141,18 @@ Ping {{ rtt() }} ms}</div>
 
           <!-- Touch controls -->
           @if (isTouch() && !paused()) {
-            <div class="absolute inset-x-0 bottom-0 flex justify-between p-2 sm:p-3 pointer-events-none">
+            <div class="absolute inset-x-0 bottom-0 flex justify-between pointer-events-none"
+              [class]="touchBar() ? 'h-[76px] items-center px-3 bg-slate-900 border-t border-white/10' : 'p-2 sm:p-3'">
               <div class="flex gap-2 pointer-events-auto">
-                <button type="button" aria-label="Nach links" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
+                <button type="button" aria-label="Nach links" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
                   (pointerdown)="touch('left', true, $event)" (pointerup)="touch('left', false, $event)" (pointercancel)="touch('left', false)" (lostpointercapture)="touch('left', false)" (contextmenu)="$event.preventDefault()">◀</button>
-                <button type="button" aria-label="Nach rechts" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
+                <button type="button" aria-label="Nach rechts" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
                   (pointerdown)="touch('right', true, $event)" (pointerup)="touch('right', false, $event)" (pointercancel)="touch('right', false)" (lostpointercapture)="touch('right', false)" (contextmenu)="$event.preventDefault()">▶</button>
               </div>
               <div class="flex gap-2 pointer-events-auto">
-                <button type="button" aria-label="Durch Plattform fallen" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
+                <button type="button" aria-label="Durch Plattform fallen" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white/15 active:bg-white/35 text-white text-xl grid place-items-center touch-none"
                   (pointerdown)="touch('down', true, $event)" (pointerup)="touch('down', false, $event)" (pointercancel)="touch('down', false)" (lostpointercapture)="touch('down', false)" (contextmenu)="$event.preventDefault()">▼</button>
-                <button type="button" aria-label="Springen" class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-brand-secondary/50 active:bg-brand-secondary/80 text-white text-xl grid place-items-center touch-none"
+                <button type="button" aria-label="Springen" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-brand-secondary/50 active:bg-brand-secondary/80 text-white text-xl grid place-items-center touch-none"
                   (pointerdown)="touch('jump', true, $event)" (pointerup)="touch('jump', false, $event)" (pointercancel)="touch('jump', false)" (lostpointercapture)="touch('jump', false)" (contextmenu)="$event.preventDefault()">▲</button>
               </div>
             </div>
