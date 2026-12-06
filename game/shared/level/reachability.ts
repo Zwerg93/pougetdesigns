@@ -10,6 +10,8 @@
 // Conservative by construction: the hitbox is enlarged by MARGIN px for collision tests, a template is
 // discarded as soon as it would touch a solid tile (instead of guessing what the collision would do),
 // and a landing only counts when the tile under the hitbox centre carries the player.
+// Hazard (spike) tiles are deadly: touching one with the enlarged hitbox invalidates a template, and
+// nobody can stand in a hazard tile.
 
 import { Collision, InputState, LEVEL_ROWS, PLAYER_HEIGHT, PLAYER_WIDTH, Point, TILE_SIZE } from '../types';
 import { CollisionGrid, collisionAt, createPlayer, stepPlayer } from '../physics';
@@ -20,6 +22,7 @@ const EPS = 1e-6;
 const AIR: number = Collision.Air;
 const SOLID: number = Collision.Solid;
 const PLATFORM: number = Collision.Platform;
+const HAZARD: number = Collision.Hazard;
 /** Safety margin (px) around the hitbox for collision checks: humans don't start jumps pixel-perfect. */
 const MARGIN = 2;
 /** Coin cells must be passed within this distance (px, per axis) of the tile centre. */
@@ -87,6 +90,7 @@ function simulate(spec: TemplateSpec): Template {
   const frames: Frame[] = [];
   let prevBottom = p.y + PLAYER_HEIGHT - baseY;
   let last: Frame | null = null;
+  let lastCoin = NaN;
 
   for (let f = 0; f < MAX_FRAMES; f++) {
     const input = templateInput(spec, f);
@@ -122,10 +126,11 @@ function simulate(spec: TemplateSpec): Template {
       t: f + 1,
     };
     // Compress: only keep frames where something relevant changes.
+    const coinKey = nearCentre ? tcy * 1000 + tcx : NaN;
     const same =
       last !== null &&
       !cross &&
-      !nearCentre &&
+      (!nearCentre || coinKey === lastCoin) &&
       last.minCx === frame.minCx &&
       last.maxCx === frame.maxCx &&
       last.minCy === frame.minCy &&
@@ -134,6 +139,7 @@ function simulate(spec: TemplateSpec): Template {
     if (!same) {
       frames.push(frame);
       last = frame;
+      if (nearCentre) lastCoin = coinKey;
     }
     if (ry > (LEVEL_ROWS + 1) * T || Math.abs(rx) > 30 * T) break;
   }
@@ -191,6 +197,43 @@ export function flightTemplates(): readonly Template[] {
   }
   templateCache = out;
   return out;
+}
+
+/** Prefix tree of all templates of one kind: shared prefixes are checked once per start tile. */
+interface TrieNode {
+  frame: Frame;
+  children: TrieNode[];
+  /** Smallest flightTemplates() index passing through this node (keeps edge order = template order). */
+  first: number;
+}
+
+function frameId(f: Frame): string {
+  return `${f.t}|${f.minCx},${f.maxCx},${f.minCy},${f.maxCy},${f.cross ? 1 : 0},${f.row},${f.landMinCy},${f.centerCx},${f.realMinCx},${f.realMaxCx},${f.down ? 1 : 0},${f.coinCx},${f.coinCy}`;
+}
+
+let trieCache: Record<TemplateKind, TrieNode[]> | null = null;
+
+function templateTries(): Record<TemplateKind, TrieNode[]> {
+  if (trieCache) return trieCache;
+  const roots: Record<TemplateKind, TrieNode[]> = { jump: [], fall: [], drop: [] };
+  const ids = new Map<TrieNode[], Map<string, TrieNode>>();
+  flightTemplates().forEach((t, ti) => {
+    let level = roots[t.kind];
+    for (const f of t.frames) {
+      let index = ids.get(level);
+      if (!index) ids.set(level, (index = new Map()));
+      const id = frameId(f);
+      let node = index.get(id);
+      if (!node) {
+        node = { frame: f, children: [], first: ti };
+        index.set(id, node);
+        level.push(node);
+      }
+      level = node.children;
+    }
+  });
+  trieCache = roots;
+  return roots;
 }
 
 /** Summary of what the jump model allows (used by tests to compare with measured physics). */
@@ -308,51 +351,95 @@ export class Reachability {
 
   isStanding(x: number, y: number): boolean {
     if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return false;
-    if (this.cell(x, y) === SOLID) return false;
+    const here = this.cell(x, y);
+    if (here === SOLID || here === HAZARD) return false;
     const below = this.cell(x, y + 1);
     return below === SOLID || below === PLATFORM;
   }
 
   private clear(x0: number, x1: number, y0: number, y1: number): boolean {
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (this.cell(x, y) === SOLID) return false;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const c = this.cell(x, y);
+        if (c === SOLID || c === HAZARD) return false;
+      }
+    }
     return true;
   }
 
   /**
-   * Replay a template from tile (sx, sy). Returns the landing node (index y * columns + x) and its cost in
-   * frames, or null. Pushes the passed coin cells into `coins` on success.
+   * Check one recorded frame started from tile (sx, sy).
+   * Returns a landing node (>= 0), FAIL (-1) or CONTINUE (-2).
+   */
+  private evalFrame(f: Frame, sx: number, sy: number): number {
+    if (f.cross) {
+      const row = sy + f.row;
+      if (!this.clear(sx + f.minCx, sx + f.maxCx, sy + f.landMinCy, row - 1)) return -1;
+      const support = this.cell(sx + f.centerCx, row);
+      if (support === SOLID || (support === PLATFORM && !f.down)) {
+        const lx = sx + f.centerCx;
+        const ly = row - 1;
+        if (lx < 0 || ly < 0 || lx >= this.cols || ly >= this.rows) return -1;
+        return ly * this.cols + lx;
+      }
+      // something carries an edge of the hitbox but not its centre: physics would land, we don't model it
+      for (let x = sx + f.realMinCx; x <= sx + f.realMaxCx; x++) {
+        const c = this.cell(x, row);
+        if (c === SOLID || (c === PLATFORM && !f.down)) return -1;
+      }
+    }
+    if (sy + f.maxCy >= this.rows + 1) return -1; // fell out of the synthetic test level
+    if (!this.clear(sx + f.minCx, sx + f.maxCx, sy + f.minCy, sy + f.maxCy)) return -1;
+    return -2;
+  }
+
+  private coinCellOf(f: Frame, sx: number, sy: number): number {
+    if (f.coinCx !== f.coinCx) return -1;
+    const cx = sx + f.coinCx;
+    const cy = sy + f.coinCy;
+    return cx >= 0 && cy >= 0 && cx < this.cols && cy < this.rows ? cy * this.cols + cx : -1;
+  }
+
+  /**
+   * Replay a single template from tile (sx, sy). Returns the landing node (index y * columns + x) and its
+   * cost in frames, or null. Pushes the passed coin cells into `coins` on success. (edgesOf uses the
+   * equivalent, faster prefix-tree walk.)
    */
   replay(t: Template, sx: number, sy: number, coins: number[] = []): { node: number; cost: number } | null {
     const start = coins.length;
     for (const f of t.frames) {
-      if (f.cross) {
-        const row = sy + f.row;
-        if (!this.clear(sx + f.minCx, sx + f.maxCx, sy + f.landMinCy, row - 1)) break;
-        const support = this.cell(sx + f.centerCx, row);
-        if (support === SOLID || (support === PLATFORM && !f.down)) {
-          const lx = sx + f.centerCx;
-          const ly = row - 1;
-          if (lx < 0 || ly < 0 || lx >= this.cols || ly >= this.rows) break;
-          return { node: ly * this.cols + lx, cost: f.t };
-        }
-        // something carries an edge of the hitbox but not its centre: physics would land, we don't model it
-        let partial = false;
-        for (let x = sx + f.realMinCx; x <= sx + f.realMaxCx; x++) {
-          const c = this.cell(x, row);
-          if (c === SOLID || (c === PLATFORM && !f.down)) partial = true;
-        }
-        if (partial) break;
-      }
-      if (sy + f.maxCy >= this.rows + 1) break; // fell out of the synthetic test level
-      if (!this.clear(sx + f.minCx, sx + f.maxCx, sy + f.minCy, sy + f.maxCy)) break;
-      if (f.coinCx === f.coinCx) {
-        const cx = sx + f.coinCx;
-        const cy = sy + f.coinCy;
-        if (cx >= 0 && cy >= 0 && cx < this.cols && cy < this.rows) coins.push(cy * this.cols + cx);
-      }
+      const r = this.evalFrame(f, sx, sy);
+      if (r >= 0) return { node: r, cost: f.t };
+      if (r === -1) break;
+      const coin = this.coinCellOf(f, sx, sy);
+      if (coin >= 0) coins.push(coin);
     }
     coins.length = start;
     return null;
+  }
+
+  /** Walk a template prefix tree from (sx, sy); calls land() for every landing, collects coin cells on landing paths. */
+  private walk(
+    nodes: TrieNode[],
+    sx: number,
+    sy: number,
+    stack: number[],
+    coins: Set<number>,
+    land: (node: number, cost: number, order: number) => void,
+  ): void {
+    for (const n of nodes) {
+      const r = this.evalFrame(n.frame, sx, sy);
+      if (r === -1) continue;
+      if (r >= 0) {
+        land(r, n.frame.t, n.first);
+        for (const c of stack) coins.add(c);
+        continue;
+      }
+      const coin = this.coinCellOf(n.frame, sx, sy);
+      if (coin >= 0) stack.push(coin);
+      if (n.children.length > 0) this.walk(n.children, sx, sy, stack, coins, land);
+      if (coin >= 0) stack.pop();
+    }
   }
 
   /** Outgoing edges of a standing node as flat [target, cost, target, cost, ...]. */
@@ -362,39 +449,45 @@ export class Reachability {
     const x = node % this.cols;
     const y = (node - x) / this.cols;
     const out: number[] = [];
-    const coins: number[] = [node];
-    const add = (target: number, cost: number): void => {
+    const coins = new Set<number>([node]);
+    const stack: number[] = [];
+    // [order, target, cost]; sorted by order so the edge list matches a template-by-template replay
+    const found: number[][] = [];
+    const tries = templateTries();
+    const onPlatform = this.cell(x, y + 1) === PLATFORM;
+
+    for (let side = 0; side < 2; side++) {
+      const nx = x + (side === 0 ? -1 : 1);
+      const c = this.cell(nx, y);
+      if (nx < 0 || nx >= this.cols || c === SOLID || c === HAZARD) continue;
+      if (this.isStanding(nx, y)) {
+        found.push([side * 1e4 - 1, y * this.cols + nx, WALK_COST]);
+      } else {
+        this.walk(tries.fall, nx, y, stack, coins, (target, cost, order) => {
+          if (target !== node) found.push([side * 1e4 + order, target, WALK_COST + cost]);
+        });
+      }
+    }
+    const landing = (target: number, cost: number, order: number): void => {
+      if (target !== node) found.push([2e4 + order, target, cost]);
+    };
+    this.walk(tries.jump, x, y, stack, coins, landing);
+    if (onPlatform) this.walk(tries.drop, x, y, stack, coins, landing);
+
+    found.sort((a, b) => a[0] - b[0]);
+    for (const [, target, cost] of found) {
+      let known = false;
       for (let i = 0; i < out.length; i += 2) {
         if (out[i] === target) {
           if (cost < out[i + 1]) out[i + 1] = cost;
-          return;
+          known = true;
+          break;
         }
       }
-      out.push(target, cost);
-    };
-    const templates = flightTemplates();
-    const onPlatform = this.cell(x, y + 1) === PLATFORM;
-
-    for (const dx of [-1, 1]) {
-      const nx = x + dx;
-      if (nx < 0 || nx >= this.cols || this.cell(nx, y) === SOLID) continue;
-      if (this.isStanding(nx, y)) {
-        add(y * this.cols + nx, WALK_COST);
-      } else {
-        for (const t of templates) {
-          if (t.kind !== 'fall') continue;
-          const hit = this.replay(t, nx, y, coins);
-          if (hit && hit.node !== node) add(hit.node, WALK_COST + hit.cost);
-        }
-      }
-    }
-    for (const t of templates) {
-      if (t.kind === 'fall' || (t.kind === 'drop' && !onPlatform)) continue;
-      const hit = this.replay(t, x, y, coins);
-      if (hit && hit.node !== node) add(hit.node, hit.cost);
+      if (!known) out.push(target, cost);
     }
     this.edges[node] = out;
-    this.coinCells[node] = coins;
+    this.coinCells[node] = [...coins];
     return out;
   }
 

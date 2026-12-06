@@ -41,11 +41,17 @@ const EPS = 1e-6;
 // Local copies: per-file transpilers (vitest, tsx) don't inline the const enum across modules.
 const SOLID: number = Collision.Solid;
 const PLATFORM: number = Collision.Platform;
+const HAZARD: number = Collision.Hazard;
+/** touchingHazard shrinks the hitbox by this many px on every side (forgiving spikes). */
+export const HAZARD_INSET = 2;
 
 /** Minimal level shape needed for collision lookups. */
 export type CollisionGrid = Pick<LevelData, 'columns' | 'rows' | 'collision'>;
 
-/** Collision value of a tile; everything outside the level counts as solid (nobody leaves the world). */
+/**
+ * Collision value of a tile; everything outside the level counts as solid (nobody leaves the world).
+ * Hazard tiles behave like air for movement; use touchingHazard() to detect them.
+ */
 export function collisionAt(level: CollisionGrid, tx: number, ty: number): number {
   if (tx < 0 || ty < 0 || tx >= level.columns || ty >= level.rows) return SOLID;
   return level.collision[ty * level.columns + tx];
@@ -213,4 +219,20 @@ export function touchingDoor(player: PlayerState, level: LevelData): DoorSpawn |
     }
   }
   return null;
+}
+
+/** True if the hitbox, shrunk by HAZARD_INSET px on every side, overlaps a hazard (spike) tile. */
+export function touchingHazard(player: PlayerState, level: CollisionGrid): boolean {
+  const x0 = Math.floor((player.x + HAZARD_INSET) / TILE_SIZE);
+  const x1 = Math.floor((player.x + PLAYER_WIDTH - HAZARD_INSET - EPS) / TILE_SIZE);
+  const y0 = Math.floor((player.y + HAZARD_INSET) / TILE_SIZE);
+  const y1 = Math.floor((player.y + PLAYER_HEIGHT - HAZARD_INSET - EPS) / TILE_SIZE);
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      if (tx >= 0 && ty >= 0 && tx < level.columns && ty < level.rows && level.collision[ty * level.columns + tx] === HAZARD) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

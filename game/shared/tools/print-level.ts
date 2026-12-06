@@ -1,12 +1,13 @@
 // Debug: print a generated level as ASCII.
 //
-//   npx esbuild game/shared/tools/print-level.ts --bundle --platform=node --log-level=warning | node - <SEED> [index|from-to]
+//   npx esbuild game/shared/tools/print-level.ts --bundle --platform=node --log-level=warning | node - <SEED> [index|from-to] [easy|normal|hard]
 //
 // (Node's built-in type stripping cannot run the core directly because types.ts uses a const enum.)
 //
-// Legend: # solid  = platform  . air  D door  o coin  S spawnLeft  s spawnRight  * A* path (spawnLeft -> right door)
+// Legend: # solid  = platform  . air  ^ spikes (floor)  v spikes (ceiling)  D door  o coin
+//         S spawnLeft  s spawnRight  * A* path nodes (spawnLeft -> right door)
 
-import { Collision, LevelData } from '../types';
+import { Collision, Difficulty, DIFFICULTIES, LevelData } from '../types';
 import { generateLevel } from '../level/generate';
 
 export function levelToAscii(level: LevelData, showPath = true): string {
@@ -16,7 +17,10 @@ export function levelToAscii(level: LevelData, showPath = true): string {
     const row: string[] = [];
     for (let x = 0; x < columns; x++) {
       const c = level.collision[y * columns + x];
-      row.push(c === Collision.Solid ? '#' : c === Collision.Platform ? '=' : '.');
+      const solidBelow = y + 1 >= rows || level.collision[(y + 1) * columns + x] === Collision.Solid;
+      row.push(
+        c === Collision.Solid ? '#' : c === Collision.Platform ? '=' : c === Collision.Hazard ? (solidBelow ? '^' : 'v') : '.',
+      );
     }
     grid.push(row);
   }
@@ -39,13 +43,14 @@ if (args.length > 0 || (typeof process !== 'undefined' && process.argv[1]?.inclu
   const range = (args[1] ?? '0-3').split('-').map(Number);
   const from = range[0];
   const to = range.length > 1 ? range[1] : range[0];
+  const difficulty = (DIFFICULTIES.includes(args[2] as Difficulty) ? args[2] : 'normal') as Difficulty;
   const themes = ['meadow', 'cave', 'snow', 'night'];
   for (let i = from; i <= to; i++) {
     const t0 = performance.now();
-    const level = generateLevel(seed, i, themes);
+    const level = generateLevel(seed, i, themes, difficulty);
     const ms = performance.now() - t0;
     console.log(
-      `\n${seed} #${i}  ${level.columns}x${level.rows}  theme=${level.themeId}  coins=${level.coins.length}  attempts=${level.attempts}  ${ms.toFixed(1)} ms`,
+      `\n${seed} #${i} [${level.difficulty}]  ${level.columns}x${level.rows}  spikes=${level.collision.filter((c) => c === Collision.Hazard).length}  theme=${level.themeId}  coins=${level.coins.length}  attempts=${level.attempts}  ${ms.toFixed(1)} ms`,
     );
     console.log(levelToAscii(level));
   }

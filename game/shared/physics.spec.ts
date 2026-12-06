@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canCollect, createPlayer, PHYSICS, stepPlayer, touchingDoor, animationFor } from './physics';
-import { InputState, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerState, TILE_SIZE } from './types';
+import { canCollect, createPlayer, PHYSICS, stepPlayer, touchingDoor, touchingHazard, animationFor } from './physics';
+import { Collision, InputState, PLAYER_HEIGHT, PLAYER_WIDTH, PlayerState, TILE_SIZE } from './types';
 import { levelFromAscii } from './test-utils';
 import { reachabilityLimits, Reachability } from './level/reachability';
 
@@ -110,6 +110,35 @@ describe('physics', () => {
       if (q.vy < -PHYSICS.jumpVelocity + 1) jumped = true;
     }
     expect(jumped).toBe(true);
+  });
+
+  it('spikes: walkable like air, touchingHazard with a forgiving inset, deadly for the reachability', () => {
+    const level = levelFromAscii(['..........', '..........', '..........', '..........', '##########']);
+    level.collision[3 * 10 + 5] = Collision.Hazard;
+    const p = createPlayer({ x: 3, y: 3 });
+    expect(touchingHazard(p, level)).toBe(false);
+    let hit = false;
+    for (let f = 0; f < 60; f++) {
+      stepPlayer(p, input({ right: true }), level);
+      hit ||= touchingHazard(p, level);
+      expect(p.y + PLAYER_HEIGHT).toBe(4 * TILE_SIZE); // hazard is not solid
+    }
+    expect(hit).toBe(true);
+    // just touching the tile edge by 1 px does not count
+    const q = createPlayer({ x: 4, y: 3 });
+    q.x = 5 * TILE_SIZE - PLAYER_WIDTH + 1;
+    expect(touchingHazard(q, level)).toBe(false);
+    q.x += 2;
+    expect(touchingHazard(q, level)).toBe(true);
+
+    // reachability: a single spike can be jumped, but nobody may stand in it
+    const r = new Reachability(level);
+    expect(r.isStanding(5, 3)).toBe(false);
+    expect(r.findPath({ x: 1, y: 3 }, { x: 8, y: 3 })).not.toBeNull();
+    // spikes under a low ceiling cannot be jumped -> blocked
+    const low = levelFromAscii(['##########', '##########', '##########', '..........', '##########']);
+    low.collision[3 * 10 + 5] = Collision.Hazard;
+    expect(new Reachability(low).findPath({ x: 1, y: 3 }, { x: 8, y: 3 })).toBeNull();
   });
 
   it('canCollect and touchingDoor', () => {

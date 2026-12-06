@@ -1,4 +1,4 @@
-// Micro pass 1: turn the collision grid into atlas indices (see Tile in types.ts).
+// Micro pass 1: turn the collision grid into atlas indices (see Tile in types.ts), spikes included.
 
 import { Collision, Tile } from '../types';
 
@@ -33,6 +33,9 @@ export function autotile(collision: readonly number[], columns: number, rows: nu
         const l = platform(x - 1, y);
         const r = platform(x + 1, y);
         tiles[i] = l && r ? Tile.PLATFORM_MID : r ? Tile.PLATFORM_LEFT : l ? Tile.PLATFORM_RIGHT : Tile.PLATFORM_SINGLE;
+      } else if (c === Collision.Hazard) {
+        // spikes stand on solid ground, otherwise they hang from the ceiling
+        tiles[i] = solid(x, y + 1) ? Tile.SPIKES_UP : Tile.SPIKES_DOWN;
       }
     }
   }

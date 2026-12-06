@@ -26,6 +26,8 @@ export interface ChunkDef {
   weight: number;
   tag: ChunkTag;
   rows: readonly string[];
+  /** Only used on difficulty 'hard' (weight 0 otherwise). Appended at the end so 'normal' stays byte-identical. */
+  hardOnly?: boolean;
 }
 
 export interface Chunk extends ChunkDef {
@@ -89,6 +91,18 @@ export const CHUNK_DEFS: readonly ChunkDef[] = [
   { id: 'ceil2L', band: T, weight: 0.5, tag: 'ceiling', rows: ['####', '..##', '....', '....'] },
   { id: 'ceil2R', band: T, weight: 0.5, tag: 'ceiling', rows: ['####', '##..', '....', '....'] },
   { id: 'pillar', band: T, weight: 0.25, tag: 'ceiling', rows: ['####', '.##.', '.##.', '.##.'] },
+
+  // ---------------------------------------------------------------- hard only (keep at the end!)
+  // after 'dn31' this closes a 3 tile wide, 2 deep gap (the widest the jump model allows)
+  { id: 'gapEnd', band: B, weight: 1.2, tag: 'pit', rows: ['....', '.###', '.###', '####'], hardOnly: true },
+  { id: 'post', band: B, weight: 0.8, tag: 'step', rows: ['....', '.#..', '.#..', '####'], hardOnly: true },
+  // stairs of single one-way platforms
+  { id: 'stairs', band: M, weight: 0.9, tag: 'platform', rows: ['....', '..=.', '....', '.=..'], hardOnly: true },
+  { id: 'stairsHigh', band: T, weight: 0.6, tag: 'platform', rows: ['....', '.=..', '....', '..=.'], hardOnly: true },
+  // low, thick ceilings above jumps
+  { id: 'ceil3', band: T, weight: 0.6, tag: 'ceiling', rows: ['####', '####', '####', '....'], hardOnly: true },
+  { id: 'ceil3L', band: T, weight: 0.4, tag: 'ceiling', rows: ['####', '..##', '..##', '....'], hardOnly: true },
+  { id: 'ceil3R', band: T, weight: 0.4, tag: 'ceiling', rows: ['####', '##..', '##..', '....'], hardOnly: true },
 ];
 
 function column(rows: readonly string[], x: number): string {

@@ -10,6 +10,7 @@ export function levelFromAscii(rows: string[]): LevelData {
   return {
     seed: 'TEST',
     index: 0,
+    difficulty: 'normal',
     themeId: 'meadow',
     columns,
     rows: rows.length,
