@@ -6,8 +6,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent),
     data: {
       seo: {
-        title: 'Kreatives Webdesign, Printdesign & Fotografie',
-        description: 'Individuelle Designkonzepte aus Österreich: Ich gestalte hochwertige Printmedien (Speisekarten, Magazine), moderne Webauftritte und fotografiere vor Ort.'
+        title: 'Software, Webdesign & Werbung aus einer Hand',
+        description: 'Software Engineer mit eigener Werbeagentur aus Österreich: Ich entwickle Webanwendungen und gestalte Websites, Printmedien und Fotos aus einer Hand.'
       }
     }
   },
@@ -17,7 +17,7 @@ export const routes: Routes = [
     data: {
       seo: {
         title: 'Leistungen',
-        description: 'Mein Leistungsspektrum: Professionelles Webdesign, maßgeschneiderte Printmedien (Broschüren, Speisekarten), Branding, CI/CD, Social Media Content und Fotoshootings.'
+        description: 'Mein Leistungsspektrum: Software- und Webentwicklung, Webdesign, maßgeschneiderte Printmedien (Broschüren, Speisekarten), Branding, CI/CD, Social Media Content und Fotoshootings.'
       }
     }
   },
@@ -42,7 +42,7 @@ export const routes: Routes = [
     data: {
       seo: {
         title: 'Über mich',
-        description: 'Lernen Sie mich kennen. Als Designer und Fotograf verbinde ich kreative Ästhetik mit technischer Präzision für Ihren perfekten Markenauftritt.'
+        description: 'Lernen Sie mich kennen: Als Software Engineer und Gründer von Pouget Designs verbinde ich technische Präzision mit kreativer Gestaltung.'
       }
     }
   },

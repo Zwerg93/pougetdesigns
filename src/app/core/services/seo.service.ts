@@ -30,8 +30,8 @@ export class SeoService {
       mergeMap(route => route.data)
     ).subscribe((data: any) => {
       const seo: RouteSeoData = data['seo'] || {};
-      const title = seo.title ? `${seo.title} | Pouget Designs` : 'Pouget Designs | Web- & Printdesign, Fotografie';
-      const desc = seo.description || 'Individuelle Designkonzepte aus Österreich: hochwertiges Printdesign, moderne Webauftritte und professionelle Fotografie.';
+      const title = seo.title ? `${seo.title} | Pouget Designs` : 'Pouget Designs | Software, Webdesign & Werbung';
+      const desc = seo.description || 'Software Engineer mit eigener Werbeagentur aus Österreich: Webanwendungen, Websites, Printdesign und Fotografie aus einer Hand.';
       const ogImage = seo.ogImage || 'assets/default-og.jpg';
 
       // Update document title
