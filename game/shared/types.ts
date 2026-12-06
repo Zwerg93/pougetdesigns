@@ -14,8 +14,13 @@ export const VIEW_HEIGHT = 240; // 12 tiles
 /** Fixed simulation step: 60 updates per second. */
 export const STEP_MS = 1000 / 60;
 
-/** Level height is constant; width varies per level (see LevelData.columns). */
+/**
+ * Height of one floor in tiles. A level has 1..MAX_FLOORS floors stacked vertically
+ * (LevelData.rows = LEVEL_ROWS * floors); width varies per level (see LevelData.columns).
+ */
 export const LEVEL_ROWS = 12;
+/** Maximum number of floors of a level (room grid, see GAME_CONTRACT.md). */
+export const MAX_FLOORS = 3;
 
 /** Collision values stored in LevelData.collision. */
 export const enum Collision {
@@ -25,6 +30,10 @@ export const enum Collision {
   Platform = 2,
   /** Spikes: not solid, touching them sends the player back to the level spawn. Only on difficulty 'hard'. */
   Hazard = 3,
+  /** Spring pad in the ground: solid; standing on it with the hitbox centre launches the player (PHYSICS.springVelocity). */
+  Spring = 4,
+  /** Crumbling one-way platform: behaves like Platform while intact; the client removes it for a while after it was stood on. */
+  Crumble = 5,
 }
 
 /** Difficulty setting of a world. Part of the world identity: same seed + different difficulty = different levels. */
@@ -68,6 +77,41 @@ export const Tile = {
   /** 60..63 are free for theme-specific extras. */
 } as const;
 
+/** Trap kinds placed by the generator (see LevelData.traps). */
+export type TrapKind = 'spring' | 'crumble' | 'pot' | 'mousetrap';
+
+export interface TrapSpawn {
+  /** Stable id within the level, e.g. "t0". */
+  id: string;
+  kind: TrapKind;
+  /**
+   * Tile coordinates.
+   *  - spring: the Collision.Spring ground tile (the pad is drawn in the tile above it),
+   *  - crumble: the Collision.Crumble platform tile,
+   *  - pot: the air tile directly below a solid ceiling it hangs from (falls when a player walks underneath),
+   *  - mousetrap: a Collision.Hazard tile standing on solid ground.
+   */
+  tx: number;
+  ty: number;
+}
+
+/**
+ * Trap sheet themes/<id>-traps.png: 160x40, 8 columns x 2 rows of 20px, one sheet per theme
+ * (ThemeManifest.traps). Index = row * 8 + col.
+ */
+export const TrapSprite = {
+  SPRING: 0, // idle, drawn in the tile ABOVE the spring tile
+  SPRING_PRESSED: 1,
+  SPRING_LAUNCH: 2,
+  CRUMBLE: 3, // intact
+  CRUMBLE_CRACKED: 4, // shaking, about to fall
+  CRUMBLE_DEBRIS: 5, // brief debris frame after collapsing
+  POT: 6, // hanging / falling object (flower pot, ball of wool, ...)
+  POT_SHARDS: 7,
+  MOUSETRAP: 8, // armed
+  MOUSETRAP_SNAPPED: 9,
+} as const;
+
 /** Item atlas public/game/items.png: 8 columns of 20px. Row 0: coin spin animation, frames 0..5. Row 1: sparkle frames 8..11. */
 export const ItemSprite = {
   COIN_FRAMES: [0, 1, 2, 3, 4, 5],
@@ -83,6 +127,8 @@ export interface ThemeManifest {
   background: string; // parallax background image (480x240), e.g. "/game/themes/meadow-bg.png"
   skyTop: string; // CSS colour for the sky gradient top
   skyBottom: string; // CSS colour for the sky gradient bottom
+  /** Trap sheet (160x40, see TrapSprite), e.g. "/game/themes/meadow-traps.png". Optional for older manifests. */
+  traps?: string;
 }
 
 export type AnimationName =
@@ -142,7 +188,7 @@ export interface LevelData {
   difficulty: Difficulty;
   themeId: ThemeId;
   columns: number;
-  rows: number; // always LEVEL_ROWS
+  rows: number; // LEVEL_ROWS * floors (12, 24 or 36)
   /** Row-major collision grid, length columns * rows, values from Collision. */
   collision: number[];
   /** Row-major visual layers, values are Tile atlas indices or -1. */
@@ -151,6 +197,11 @@ export interface LevelData {
   decoration: number[]; // ground / ceiling decoration in front of terrain
   doors: DoorSpawn[];
   coins: CoinSpawn[];
+  /**
+   * Traps and springs, sorted by id. Springs/crumbles/mousetraps are also encoded in `collision`
+   * (Spring / Crumble / Hazard); pots only live here. Optional so hand-built test levels stay valid.
+   */
+  traps?: TrapSpawn[];
   /** Spawn point (tile coords) when entering from the left door / at the start of level 0. */
   spawnLeft: Point;
   /** Spawn point (tile coords) when entering from the right door (coming back from index + 1). */
@@ -173,6 +224,8 @@ export interface PlayerState {
   coyote: number;
   /** Frames left in which a buffered jump press is still executed when landing. */
   jumpBuffer: number;
+  /** True while rising from a spring launch (releasing jump does not cut the launch). Optional, default false. */
+  springing?: boolean;
 }
 
 export interface InputState {

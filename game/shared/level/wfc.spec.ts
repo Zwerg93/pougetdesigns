@@ -46,7 +46,8 @@ describe('wfc solver', () => {
       expect(CHUNKS.some((o) => fitsHorizontally(o, c)), `${c.id} west`).toBe(true);
       if (c.band > 0) expect(CHUNKS.some((o) => fitsVertically(o, c)), `${c.id} north`).toBe(true);
       if (c.band < BAND_COUNT - 1) expect(CHUNKS.some((o) => fitsVertically(c, o)), `${c.id} south`).toBe(true);
-      if (c.band === BAND_COUNT - 1) expect(c.south, `${c.id} bottom row`).toBe('####');
+      // only pinned floor connections (hatches, drop shafts) open the bottom of a floor
+      if (c.band === BAND_COUNT - 1 && !(c.pinOnly && c.tag === 'shaft')) expect(c.south, `${c.id} bottom row`).toBe('####');
     }
     expect(new Set(CHUNKS.map((c) => c.id)).size).toBe(CHUNKS.length);
   });

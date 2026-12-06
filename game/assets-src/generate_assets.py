@@ -5,6 +5,7 @@ Catcrime asset generator.
 Draws every game graphic in code (no external artwork) and writes:
   public/game/themes/<id>.png       160x160 tile atlas (layout = `Tile` in game/shared/types.ts)
   public/game/themes/<id>-bg.png    480x240 parallax background (horizontally seamless)
+  public/game/themes/<id>-traps.png 160x40  trap sheet (layout = `TrapSprite` in game/shared/types.ts)
   public/game/items.png             160x40  coin spin + sparkle
   public/game/characters/<id>.png   320x200 cat sheets (40px frames) cut from the purchased catset pack
   public/game/manifest.json         GameManifest
@@ -39,6 +40,11 @@ DECO_WALL_BASE, DECO_WALL_COUNT = 36, 4
 DOOR_CLOSED, DOOR_OPEN = 40, 41
 EXTRA_BASE = 56
 SPIKES_UP, SPIKES_DOWN = 58, 59
+# TrapSprite (themes/<id>-traps.png)
+TRAP_SPRING, TRAP_SPRING_PRESSED, TRAP_SPRING_LAUNCH = 0, 1, 2
+TRAP_CRUMBLE, TRAP_CRUMBLE_CRACKED, TRAP_CRUMBLE_DEBRIS = 3, 4, 5
+TRAP_POT, TRAP_POT_SHARDS = 6, 7
+TRAP_MOUSETRAP, TRAP_MOUSETRAP_SNAPPED = 8, 9
 COIN_FRAMES = [0, 1, 2, 3, 4, 5]
 SPARKLE_FRAMES = [8, 9, 10, 11]
 N, E, S, W = 1, 2, 4, 8
@@ -323,6 +329,181 @@ class Theme:
             s.m = s.m[::-1]
         return s.render(self.pal)
 
+    # -- traps: sheet of 10 frames, see TrapSprite in game/shared/types.ts --
+    TRAPS = {'falling': 'pot', 'crumble': 'wood', 'cushion': ['#b8406a', '#ec6f9a', '#ffb3cc'],
+             'pot': ['#8a3a1c', '#c4602e', '#e89060'], 'flower': 'red'}
+
+    def trap_pal(self):
+        cfg = self.TRAPS
+        pal = dict(self.pal)
+        pal['cushion'] = [C(c) for c in cfg['cushion']]
+        pal['pot'] = [C(c) for c in cfg.get('pot', ['#8a3a1c', '#c4602e', '#e89060'])]
+        pal['yarn'] = [C(c) for c in cfg.get('yarn', cfg['cushion'])]
+        pal['cheese'] = [C('#c08a1c'), C('#f2c230'), C('#fff08a')]
+        pal['leaf'] = [C('#1f5a28'), C('#3c8a3a'), C('#7cc860')]
+        pal['steel'] = [C('#5c5a66'), C('#9a98a6'), C('#e4e2ec')]
+        pal['board'] = [C('#7a4a22'), C('#b07a3c'), C('#dcaa68')]
+        if 'red' not in pal:
+            pal['red'] = [C('#a02a34'), C('#d8404a'), C('#ff8a8a')]
+        if 'lamp' not in pal:
+            pal['lamp'] = [C('#c08a1c'), C('#ffd25a'), C('#fff4b0')]
+        if 'ice' not in pal:
+            pal['ice'] = [C('#4a90c0'), C('#8cd0f0'), C('#e0f8ff')]
+        return pal
+
+    def spring_sprite(self, phase):
+        """Spring pad standing on the ground (drawn in the tile above the spring tile).
+        phase 0 idle, 1 pressed, 2 launched (coil stretched)."""
+        s = Sprite()
+        pad_y = {0: 10, 1: 14, 2: 4}[phase]
+        coil_top, coil_bot = pad_y + 3, 17
+        # base plate
+        s.rect(4, 18, 15, 19, 'steel')
+        # zig-zag coil between pad and base
+        n = max(2, (coil_bot - coil_top + 1))
+        for i in range(n):
+            y = coil_top + i
+            if y > coil_bot:
+                break
+            off = (i % 4)
+            xa = 6 + (off if off < 2 else 4 - off)
+            s.rect(xa, y, xa + 7, y, 'steel.1' if i % 2 else 'steel.2')
+            s.px(xa, y, 'steel.0')
+        # cushion with a paw print on top
+        s.rect(3, pad_y, 16, pad_y + 2, 'cushion')
+        s.px(2, pad_y + 1, 'cushion.0'); s.px(17, pad_y + 1, 'cushion.0')
+        img = s.render(self.trap_pal())
+        light = self.trap_pal()['cushion'][2]
+        for (x, dy) in ((8, 1), (10, 1), (12, 1), (9, 2), (11, 2)):
+            put(img, x, pad_y + dy - 1 if phase != 1 else pad_y + dy - 1, light) if dy == 1 else None
+        if phase == 2:
+            # motion lines
+            for x in (2, 17):
+                for y in (8, 11, 14):
+                    put(img, x, y, C('#ffffff', 160))
+        return img
+
+    def crumble_sprite(self, stage):
+        """Crumbling platform (occupies the top like a one-way platform). stage 0 intact, 1 cracked, 2 debris."""
+        mat = self.TRAPS['crumble']
+        pal = self.trap_pal()
+        if mat not in pal:
+            mat = 'stone'
+        s = Sprite()
+        if stage < 2:
+            # three slabs with gaps, rough underside
+            for x0, x1 in ((0, 6), (7, 13), (14, 19)):
+                s.rect(x0, 1, x1, 4, mat)
+                for x in range(x0, x1 + 1):
+                    if (x * 7 + x0) % 5 < 2:
+                        s.px(x, 5, mat + '.0')
+            if stage == 1:
+                # wider gaps and sagging slabs
+                for x in (6, 7, 13, 14):
+                    for y in range(1, 6):
+                        s.px(x, y, None)
+                for x in range(8, 13):
+                    s.px(x, 5, mat + '.0')
+        else:
+            for (x, y, w) in ((2, 3, 3), (9, 6, 2), (14, 4, 3), (5, 10, 2), (12, 11, 2), (8, 14, 1)):
+                s.rect(x, y, x + w - 1, y + 1, mat)
+        img = s.render(pal)
+        if stage < 2:
+            o = pal['o']
+            cracks = [(3, 2), (4, 3), (10, 2), (10, 3), (11, 4), (16, 3), (17, 2)]
+            if stage == 1:
+                cracks += [(2, 4), (3, 4), (9, 2), (12, 2), (15, 4), (18, 3), (17, 4)]
+            for (x, y) in cracks:
+                put(img, x, y, o)
+        return img
+
+    def pot_sprite(self, broken):
+        pal = self.trap_pal()
+        s = Sprite()
+        if self.TRAPS['falling'] == 'yarn':
+            if not broken:
+                # ball of wool with a loose thread to the ceiling
+                s.ellipse(10, 11, 6, 6, 'yarn')
+                s.line(14, 5, 14, 0, 'yarn.0')
+                img = s.render(pal)
+                dark, mid, light = pal['yarn']
+                for (x0, y0, x1, y1) in ((5, 9, 13, 6), (5, 13, 15, 8), (7, 16, 15, 12)):
+                    for k in range(6):
+                        t = k / 5
+                        put(img, int(round(x0 + (x1 - x0) * t)), int(round(y0 + (y1 - y0) * t)), dark)
+                put(img, 8, 8, light); put(img, 9, 7, light)
+                return img
+            # unravelled heap of wool
+            s.ellipse(10, 17, 7, 2.5, 'yarn', ymax=19)
+            s.line(2, 18, 6, 15, 'yarn.0'); s.line(14, 15, 18, 18, 'yarn.0')
+            return s.render(pal)
+        if not broken:
+            # hanging planter: three cords from the ceiling hook, terracotta pot with a plant
+            s.line(10, 0, 4, 9, 'wood.1'); s.line(10, 0, 15, 9, 'wood.1'); s.px(10, 0, 'steel.1')
+            s.poly([(5, 10), (14, 10), (13, 18), (6, 18)], 'pot')
+            s.rect(4, 9, 15, 11, 'pot')
+            s.line(9, 9, 9, 4, 'leaf.0'); s.line(11, 9, 12, 5, 'leaf.0')
+            s.ellipse(7, 6, 2, 1.2, 'leaf'); s.ellipse(13, 7, 2, 1.2, 'leaf')
+            fl = self.TRAPS.get('flower', 'red')
+            s.ellipse(10, 3, 1.6, 1.6, fl)
+            img = s.render(pal)
+            put(img, 10, 3, pal['lamp'][2] if fl != 'lamp' else pal['red'][1])
+            # rim highlight
+            for x in range(5, 15):
+                put(img, x, 9, pal['pot'][2])
+            return img
+        # shards and soil on the floor
+        s.ellipse(10, 18, 6, 1.6, 'wood.0', ymax=19)
+        s.poly([(3, 19), (5, 15), (7, 19)], 'pot')
+        s.poly([(12, 19), (14, 14), (17, 19)], 'pot')
+        s.rect(8, 16, 10, 17, 'pot')
+        s.line(9, 15, 7, 12, 'leaf.1'); s.px(6, 12, 'leaf.2')
+        return s.render(pal)
+
+    def mousetrap_sprite(self, snapped):
+        pal = self.trap_pal()
+        s = Sprite()
+        s.rect(2, 16, 17, 18, 'board')
+        s.px(5, 17, 'board.0'); s.px(13, 17, 'board.0')
+        s.rect(9, 14, 10, 15, 'steel')  # spring
+        if not snapped:
+            # bar laid back to the left, cheese on the trigger
+            s.line(2, 15, 9, 15, 'steel.2')
+            s.line(2, 15, 2, 13, 'steel.1')
+            s.line(2, 13, 8, 13, 'steel.1')
+            s.poly([(12, 15), (16, 15), (16, 11)], 'cheese')
+        else:
+            # bar snapped over to the right, cheese gone
+            s.line(10, 15, 17, 15, 'steel.2')
+            s.line(17, 15, 17, 12, 'steel.1')
+            s.line(10, 12, 17, 12, 'steel.1')
+            s.px(14, 15, 'cheese.1')
+        img = s.render(pal)
+        if not snapped:
+            put(img, 14, 14, pal['cheese'][0]); put(img, 15, 13, pal['cheese'][0])
+        else:
+            for (x, y) in ((8, 9), (12, 8), (16, 9), (19, 11)):
+                put(img, x, y, C('#ffffff', 200))
+        return img
+
+    def trap_sheet(self):
+        sheet = Image.new('RGBA', (8 * T, 2 * T), CLEAR)
+        frames = {
+            TRAP_SPRING: self.spring_sprite(0),
+            TRAP_SPRING_PRESSED: self.spring_sprite(1),
+            TRAP_SPRING_LAUNCH: self.spring_sprite(2),
+            TRAP_CRUMBLE: self.crumble_sprite(0),
+            TRAP_CRUMBLE_CRACKED: self.crumble_sprite(1),
+            TRAP_CRUMBLE_DEBRIS: self.crumble_sprite(2),
+            TRAP_POT: self.pot_sprite(False),
+            TRAP_POT_SHARDS: self.pot_sprite(True),
+            TRAP_MOUSETRAP: self.mousetrap_sprite(False),
+            TRAP_MOUSETRAP_SNAPPED: self.mousetrap_sprite(True),
+        }
+        for idx, img in frames.items():
+            sheet.alpha_composite(img, ((idx % 8) * T, (idx // 8) * T))
+        return sheet
+
     # -- shared building blocks --
     def plank_platform(self, kind, mat='wood', snow=False, moss=False):
         s = Sprite()
@@ -454,6 +635,9 @@ class Meadow(Theme):
     }
     CAP = [4, 4, 5, 5, 4, 3, 4, 5, 6, 5, 4, 4, 3, 4, 5, 5, 4, 4, 5, 4]
     SPIKE = ('wood', 'wood')  # sharpened wooden stakes
+    # traps: falling object, crumbling material, spring cushion, (pot, flower) colours / yarn colour
+    TRAPS = {'falling': 'pot', 'crumble': 'wood', 'cushion': ['#b8406a', '#ec6f9a', '#ffb3cc'],
+             'pot': ['#8a3a1c', '#c4602e', '#e89060'], 'flower': 'red'}
 
     def make_texture(self):
         r = self.rng
@@ -655,6 +839,8 @@ class Cave(Theme):
     }
     CAP = [2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 2, 2, 3, 3, 2, 2, 2, 3, 3, 2]
     SPIKE = ('purple', 'stone')  # sharp crystals
+    TRAPS = {'falling': 'yarn', 'crumble': 'stone', 'cushion': ['#1f6f9a', '#3fb6e6', '#b0f0ff'],
+             'yarn': ['#6a2c9a', '#a54fd6', '#e6a8ff']}
 
     def make_texture(self):
         r = self.rng
@@ -868,6 +1054,8 @@ class Snow(Theme):
     }
     CAP = [5, 5, 6, 6, 5, 4, 4, 5, 6, 7, 6, 5, 5, 4, 4, 5, 6, 6, 5, 5]
     SPIKE = ('ice', 'stone')  # ice spikes
+    TRAPS = {'falling': 'yarn', 'crumble': 'ice', 'cushion': ['#a02a34', '#d8404a', '#ff8a8a'],
+             'yarn': ['#a02a34', '#d8404a', '#ff8a8a']}
 
     def make_texture(self):
         r = self.rng
@@ -1067,6 +1255,8 @@ class Night(Theme):
     }
     CAP = [4] * 20
     SPIKE = ('stone', 'metal')  # steel spikes (lighter grey so they read on the night sky)
+    TRAPS = {'falling': 'pot', 'crumble': 'stone', 'cushion': ['#a02a6a', '#ff4fa0', '#ffb8dc'],
+             'pot': ['#2a3a6a', '#3e5a9a', '#6a8ad0'], 'flower': 'lamp'}
 
     def make_texture(self):
         # bricks 10x5, every other row offset by 5 -> period 20x10, seamless
@@ -1761,6 +1951,41 @@ def atlas_preview(th, atlas):
     return big
 
 
+def trap_preview(th, atlas, bg, traps):
+    """Trap sheet at 6x plus a small scene with every trap in place (spring on grass, pot under a ceiling ...)."""
+    grid = [
+        "############",
+        "#....##....#",
+        "#..........#",
+        "#...~~~....#",
+        "#..........#",
+        "#.....M.S..#",
+        "############",
+    ]
+    h, w = len(grid), len(grid[0])
+    scene = sky_gradient(th, w * T, h * T)
+    scene.alpha_composite(bg.crop((0, 240 - h * T, w * T, 240)), (0, 0))
+    for y in range(h):
+        for x in range(w):
+            if grid[y][x] == '#':
+                scene.alpha_composite(tile_img(atlas, autotile(grid, x, y)), (x * T, y * T))
+    def frame(i):
+        return traps.crop(((i % 8) * T, (i // 8) * T, (i % 8 + 1) * T, (i // 8 + 1) * T))
+    for x in (4, 5, 6):
+        scene.alpha_composite(frame(TRAP_CRUMBLE if x != 6 else TRAP_CRUMBLE_CRACKED), (x * T, 3 * T))
+    scene.alpha_composite(frame(TRAP_POT), (5 * T, 2 * T))
+    scene.alpha_composite(frame(TRAP_POT), (5 * T, 2 * T))
+    scene.alpha_composite(frame(TRAP_MOUSETRAP), (6 * T, 5 * T))
+    scene.alpha_composite(frame(TRAP_SPRING), (8 * T, 5 * T))
+    scene.alpha_composite(frame(TRAP_POT_SHARDS), (2 * T, 5 * T))
+    scene.alpha_composite(frame(TRAP_MOUSETRAP_SNAPPED), (10 * T, 5 * T))
+    sc = 4
+    out = Image.new('RGBA', (max(traps.width * 6, scene.width * sc), traps.height * 6 + scene.height * sc + 8), (120, 120, 130, 255))
+    out.alpha_composite(traps.resize((traps.width * 6, traps.height * 6), Image.NEAREST), (0, 0))
+    out.alpha_composite(scene.resize((scene.width * sc, scene.height * sc), Image.NEAREST), (0, traps.height * 6 + 8))
+    return out
+
+
 def character_preview(cats):
     """Every sheet at 3x with the 14x14 hitbox drawn where the engine would put it."""
     sc = 3
@@ -1808,16 +2033,21 @@ def main():
         bg = th.background()
         assert bg.size == (480, 240)
         bg.save(os.path.join(OUT, 'themes', f'{th.id}-bg.png'))
+        traps = th.trap_sheet()
+        assert traps.size == (160, 40)
+        traps.save(os.path.join(OUT, 'themes', f'{th.id}-traps.png'))
         themes.append({
             'id': th.id, 'name': th.name,
             'tileset': f'/game/themes/{th.id}.png',
             'background': f'/game/themes/{th.id}-bg.png',
+            'traps': f'/game/themes/{th.id}-traps.png',
             'skyTop': th.sky[0], 'skyBottom': th.sky[1],
         })
         colours = {p[:3] for p in atlas.get_flattened_data() if p[3] == 255}
         print(f'{th.id}: {len(colours)} opaque colours in atlas')
         # previews
         atlas_preview(th, atlas).save(os.path.join(PREVIEW, f'{th.id}-atlas.png'))
+        trap_preview(th, atlas, bg, traps).save(os.path.join(PREVIEW, f'{th.id}-traps.png'))
         scene = render_scene(th, atlas, bg, items, cats, SCENE)
         scene.resize((scene.width * 3, scene.height * 3), Image.NEAREST).save(os.path.join(PREVIEW, f'{th.id}-scene.png'))
         auto = render_scene(th, atlas, bg, items, cats, random_grid('auto-' + th.id), with_cat=False)

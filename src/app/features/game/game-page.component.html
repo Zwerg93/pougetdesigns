@@ -112,7 +112,7 @@
             <div class="absolute left-2 bottom-2 rounded-md bg-black/70 px-2 py-1.5 font-mono text-[10px] sm:text-xs leading-tight text-emerald-300 pointer-events-none whitespace-pre">FPS {{ d.fps }}
 Pos {{ d.x }}, {{ d.y }}  Tile {{ d.tx }}/{{ d.ty }}
 v {{ d.vx }}, {{ d.vy }}  Boden {{ d.onGround ? 'ja' : 'nein' }}
-Level {{ d.level }}  Spalten {{ d.columns }}  Münzen {{ d.coins }}
+Level {{ d.level }}  {{ d.columns }}×{{ d.rows }}  Münzen {{ d.coins }}  Fallen {{ d.traps }}
 Versuche {{ d.attempts }}  Gen {{ d.genMs }} ms
 Mitspieler {{ d.remotes }}  Partikel {{ d.particles }}@if (rtt() !== null) {
 Ping {{ rtt() }} ms}</div>
@@ -293,7 +293,7 @@ Ping {{ rtt() }} ms}</div>
       </div>
       <div class="card-neo p-4">
         <h3 class="text-sm font-bold mb-1">Welten &amp; Seeds</h3>
-        <p class="text-sm text-brand-text-body dark:text-gray-400">Lauf durch die rechte Tür ins nächste Level, links geht es zurück. Gleicher Seed = gleiche Welt – teile ihn mit Freunden!</p>
+        <p class="text-sm text-brand-text-body dark:text-gray-400">Lauf durch die rechte Tür ins nächste Level, links geht es zurück. Manche Level haben mehrere Stockwerke: durch Falltüren mit <kbd class="font-mono">↓</kbd> hinab, über Plattform-Leitern wieder hoch. Federn katapultieren dich nach oben, Mausefallen und fallende Blumentöpfe schicken dich zum Eingang zurück. Gleicher Seed = gleiche Welt – teile ihn mit Freunden!</p>
       </div>
       <div class="card-neo p-4">
         <h3 class="text-sm font-bold mb-1">Extras</h3>

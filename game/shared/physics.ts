@@ -35,6 +35,8 @@ export const PHYSICS = Object.freeze({
   jumpCutVelocity: 3,
   coyoteFrames: 6,
   jumpBufferFrames: 6,
+  /** Upward speed of a spring launch (~6.5 tiles high); not cut when jump is released. */
+  springVelocity: 10.5,
 });
 
 const EPS = 1e-6;
@@ -42,6 +44,18 @@ const EPS = 1e-6;
 const SOLID: number = Collision.Solid;
 const PLATFORM: number = Collision.Platform;
 const HAZARD: number = Collision.Hazard;
+const SPRING: number = Collision.Spring;
+const CRUMBLE: number = Collision.Crumble;
+
+/** Blocks movement from every side (solid ground and spring pads). */
+export function isSolidCollision(c: number): boolean {
+  return c === SOLID || c === SPRING;
+}
+
+/** Carries a player landing from above (one-way platforms, intact crumbling platforms). */
+export function isOneWayCollision(c: number): boolean {
+  return c === PLATFORM || c === CRUMBLE;
+}
 /** touchingHazard shrinks the hitbox by this many px on every side (forgiving spikes). */
 export const HAZARD_INSET = 2;
 
@@ -103,7 +117,8 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
     p.coyote = 0;
     p.onGround = false;
   }
-  if (!input.jump && p.vy < -P.jumpCutVelocity) p.vy = -P.jumpCutVelocity;
+  if (p.springing && p.vy >= 0) p.springing = false;
+  if (!input.jump && !p.springing && p.vy < -P.jumpCutVelocity) p.vy = -P.jumpCutVelocity;
 
   p.vy += P.gravity;
   if (p.vy > P.maxFallSpeed) p.vy = P.maxFallSpeed;
@@ -116,7 +131,7 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
     if (p.vx > 0) {
       const tx = Math.floor((p.x + PLAYER_WIDTH - EPS) / TILE_SIZE);
       for (let ty = top; ty <= bottom; ty++) {
-        if (collisionAt(level, tx, ty) === SOLID) {
+        if (isSolidCollision(collisionAt(level, tx, ty))) {
           p.x = tx * TILE_SIZE - PLAYER_WIDTH;
           p.vx = 0;
           break;
@@ -125,7 +140,7 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
     } else {
       const tx = Math.floor(p.x / TILE_SIZE);
       for (let ty = top; ty <= bottom; ty++) {
-        if (collisionAt(level, tx, ty) === SOLID) {
+        if (isSolidCollision(collisionAt(level, tx, ty))) {
           p.x = (tx + 1) * TILE_SIZE;
           p.vx = 0;
           break;
@@ -145,7 +160,7 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
     const tileTop = ty * TILE_SIZE;
     for (let tx = left; tx <= right; tx++) {
       const c = collisionAt(level, tx, ty);
-      if (c === SOLID || (c === PLATFORM && !input.down && prevBottom <= tileTop + EPS)) {
+      if (isSolidCollision(c) || (isOneWayCollision(c) && !input.down && prevBottom <= tileTop + EPS)) {
         p.y = tileTop - PLAYER_HEIGHT;
         p.vy = 0;
         landed = true;
@@ -155,7 +170,7 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
   } else if (p.vy < 0) {
     const ty = Math.floor(p.y / TILE_SIZE);
     for (let tx = left; tx <= right; tx++) {
-      if (collisionAt(level, tx, ty) === SOLID) {
+      if (isSolidCollision(collisionAt(level, tx, ty))) {
         p.y = (ty + 1) * TILE_SIZE;
         p.vy = 0;
         break;
@@ -171,7 +186,7 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
     if (Math.abs(feet - ty * TILE_SIZE) < 0.01) {
       for (let tx = left; tx <= right; tx++) {
         const c = collisionAt(level, tx, ty);
-        if (c === SOLID || (c === PLATFORM && !input.down)) {
+        if (isSolidCollision(c) || (isOneWayCollision(c) && !input.down)) {
           grounded = true;
           break;
         }
@@ -179,6 +194,19 @@ export function stepPlayer(player: PlayerState, input: InputState, level: Collis
     }
   }
   p.onGround = grounded;
+
+  // --- spring: standing with the hitbox centre over a spring pad launches the player --------
+  if (grounded) {
+    const feetRow = Math.round((p.y + PLAYER_HEIGHT) / TILE_SIZE);
+    const centreCol = Math.floor((p.x + PLAYER_WIDTH / 2) / TILE_SIZE);
+    if (collisionAt(level, centreCol, feetRow) === SPRING) {
+      p.vy = -P.springVelocity;
+      p.onGround = false;
+      p.springing = true;
+      p.coyote = 0;
+      p.jumpBuffer = 0;
+    }
+  }
 }
 
 export function animationFor(player: PlayerState): AnimationName {

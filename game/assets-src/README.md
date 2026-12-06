@@ -17,6 +17,7 @@ Benötigt: Python 3 + Pillow.
 |---|---|
 | `themes/<id>.png` | 160×160 Tile-Atlas, Belegung exakt nach `Tile` in `game/shared/types.ts` |
 | `themes/<id>-bg.png` | 480×240 Parallax-Hintergrund, horizontal nahtlos, teiltransparent (Himmel-Verlauf aus dem Manifest) |
+| `themes/<id>-traps.png` | 160×40 Fallen-Sheet nach `TrapSprite` (Feder, Bröckel-Plattform, Blumentopf/Wollknäuel, Mausefalle) |
 | `items.png` | 160×40: Münze 0–5 (Drehung), Funkeln 8–11 |
 | `characters/cat01..cat05.png` | 320×200, Frames 40×40, 8 Spalten (s. u.) |
 | `manifest.json` | `GameManifest` |

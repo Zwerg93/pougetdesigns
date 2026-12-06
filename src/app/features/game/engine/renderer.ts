@@ -5,11 +5,13 @@ import {
   PLAYER_WIDTH,
   TILE_SIZE,
   Tile,
+  TrapSprite,
   VIEW_HEIGHT,
   VIEW_WIDTH,
   coinCenter,
   type DoorSpawn,
   type LevelData,
+  type TrapSpriteDraw,
 } from '@game/shared';
 import type { CharacterAssets, GameAssets, ThemeAssets } from './assets';
 import { drawCharacter } from './assets';
@@ -28,6 +30,8 @@ export interface RenderPlayer {
 
 export interface RenderFrame {
   level: LevelData;
+  /** Trap sprites of this frame (TrapRuntime.sprites()). */
+  traps?: readonly TrapSpriteDraw[];
   camera: CameraPos;
   /** Seconds since game start (coin spin, bobbing …). */
   time: number;
@@ -161,6 +165,9 @@ export class Renderer {
           } else if (c === Collision.Hazard) {
             bctx.fillStyle = '#e11d48';
             for (let k = 0; k < 4; k++) bctx.fillRect(dx + k * 5 + 1, dy + 12, 3, 8);
+          } else if (c === Collision.Spring) {
+            bctx.fillStyle = '#475569';
+            bctx.fillRect(dx, dy, TILE_SIZE, TILE_SIZE);
           }
         }
       }
@@ -205,7 +212,9 @@ export class Renderer {
       const px = Math.round(cam.x * PARALLAX);
       const start = -(((px % bg.width) + bg.width) % bg.width);
       for (let x = start; x < VIEW_WIDTH; x += bg.width) {
-        ctx.drawImage(bg, x, Math.round(-cam.y * PARALLAX) + VIEW_HEIGHT - bg.height);
+        // anchored to the bottom of the world: taller (multi-floor) levels reveal more sky above it
+        const worldBottom = level.rows * TILE_SIZE - VIEW_HEIGHT;
+        ctx.drawImage(bg, x, Math.round((worldBottom - cam.y) * PARALLAX) + VIEW_HEIGHT - bg.height);
       }
     }
 
@@ -214,6 +223,9 @@ export class Renderer {
 
     // 3./4. background layer + tiles (pre-rendered)
     if (this.backLayer) ctx.drawImage(this.backLayer, 0, 0);
+
+    // 4b. traps (springs, crumbling platforms, mousetraps, pots)
+    if (frame.traps) this.drawTraps(ctx, frame.traps, theme);
 
     // 5. doors and coins
     const me = frame.me;
@@ -283,6 +295,35 @@ export class Renderer {
     const dir = door.side === 'right' ? 1 : -1;
     for (let i = 0; i < 4; i++) {
       ctx.fillRect(ax - dir * 2 + dir * i, ay - (3 - i), 1, (3 - i) * 2 + 1);
+    }
+  }
+
+  private drawTraps(ctx: CanvasRenderingContext2D, traps: readonly TrapSpriteDraw[], theme: ThemeAssets | undefined): void {
+    const sheet = theme?.traps;
+    for (const t of traps) {
+      if (sheet) {
+        const sx = (t.frame % ATLAS_COLUMNS) * TILE_SIZE;
+        const sy = Math.floor(t.frame / ATLAS_COLUMNS) * TILE_SIZE;
+        ctx.drawImage(sheet, sx, sy, TILE_SIZE, TILE_SIZE, Math.round(t.x), Math.round(t.y), TILE_SIZE, TILE_SIZE);
+        continue;
+      }
+      // Fallback when the trap sheet is missing.
+      const x = Math.round(t.x);
+      const y = Math.round(t.y);
+      if (t.frame <= TrapSprite.SPRING_LAUNCH) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(x + 3, y + (t.frame === TrapSprite.SPRING_PRESSED ? 16 : 12), 14, 4);
+      } else if (t.frame <= TrapSprite.CRUMBLE_DEBRIS) {
+        ctx.fillStyle = t.frame === TrapSprite.CRUMBLE ? '#a16207' : '#78350f';
+        ctx.fillRect(x, y, TILE_SIZE, 5);
+      } else if (t.frame <= TrapSprite.POT_SHARDS) {
+        ctx.fillStyle = '#c2410c';
+        if (t.frame === TrapSprite.POT) ctx.fillRect(x + 5, y + 4, 10, 12);
+        else ctx.fillRect(x + 3, y + 16, 14, 3);
+      } else {
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(x + 2, y + 15, 16, 5);
+      }
     }
   }
 
@@ -358,6 +399,12 @@ export class Renderer {
         } else if (c === Collision.Hazard) {
           ctx.fillStyle = 'rgba(239,68,68,0.45)';
           ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        } else if (c === Collision.Spring) {
+          ctx.fillStyle = 'rgba(250,204,21,0.6)';
+          ctx.fillRect(x, y, TILE_SIZE, 4);
+        } else if (c === Collision.Crumble) {
+          ctx.fillStyle = 'rgba(251,146,60,0.9)';
+          ctx.fillRect(x, y, TILE_SIZE, 2);
         } else {
           ctx.fillStyle = 'rgba(255,255,255,0.08)';
           ctx.fillRect(x, y, 1, 1);
